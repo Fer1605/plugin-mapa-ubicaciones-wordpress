@@ -167,6 +167,8 @@ final class MDU_Admin_Ubicacion {
 			'i'      => [],
 			'p'      => [],
 			'span'   => [],
+			// Íconos pequeños junto a un enlace (p. ej. el de Google Maps en Forest Acres).
+			'img'    => [ 'src' => true, 'alt' => true, 'width' => true, 'height' => true, 'class' => true ],
 		];
 	}
 

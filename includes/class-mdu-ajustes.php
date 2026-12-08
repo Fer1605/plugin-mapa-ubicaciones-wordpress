@@ -49,7 +49,7 @@ final class MDU_Ajustes {
 			'correo'      => [ 'etiqueta' => 'Correo', 'tipo' => 'email' ],
 			'web'         => [ 'etiqueta' => 'Sitio web', 'tipo' => 'url' ],
 			'instagram'   => [ 'etiqueta' => 'Instagram', 'tipo' => 'url', 'ayuda' => 'Enlace completo al perfil.' ],
-			'texto'       => [ 'etiqueta' => 'Texto adicional', 'tipo' => 'html', 'ayuda' => 'Opcional. Admite negritas, enlaces y saltos de línea.' ],
+			'texto'       => [ 'etiqueta' => 'Texto adicional', 'tipo' => 'html', 'ayuda' => 'Opcional. Admite negritas, enlaces, imágenes pequeñas y saltos de línea.' ],
 		];
 	}
 
