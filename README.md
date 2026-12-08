@@ -1,4 +1,4 @@
-# SW Mapa de Ubicaciones
+# Mapa de Ubicaciones
 
 Plugin de WordPress para mostrar ubicaciones en un mapa: cada punto con su
 latitud y longitud, una lista al lado, filtros por categoría y botones de
@@ -21,7 +21,7 @@ Hecho para reemplazar a LocateAndFilter, que fue cerrado en WordPress.org el
 2. **Mapa de ubicaciones → Mapas → Añadir mapa.** Se eligen los ajustes y se
    guarda.
 3. Se copia el código de la caja **«Cómo insertarlo»** (por ejemplo
-   `[sw_mapa id="12"]`) y se pega en un widget **Shortcode** de Elementor.
+   `[mapa_ubicaciones id="12"]`) y se pega en un widget **Shortcode** de Elementor.
 
 El orden de la lista sale del campo **Orden** de cada ubicación (el número más
 bajo va primero). **La primera ubicación de la lista siempre aparece con su
@@ -53,8 +53,8 @@ En teléfono todo va uno debajo del otro: filtros, mapa y lista.
 Con LocateAndFilter todavía instalado, por WP-CLI:
 
 ```bash
-wp sw-mapa importar-laf --prueba
-wp sw-mapa importar-laf
+wp mapa-ubicaciones importar-laf --prueba
+wp mapa-ubicaciones importar-laf
 ```
 
 - `--prueba` solo dice cuántas ubicaciones crearía, sin crear nada.
@@ -76,9 +76,22 @@ LocateAndFilter.
 - Todo lo que se imprime pasa por `esc_html`, `esc_attr`, `esc_url` o
   `wp_kses`. El HTML de cada ubicación se arma en el servidor; el navegador
   solo lo coloca.
+- Permisos propios (`edit_mdu_ubicaciones`, `edit_mdu_mapas`…): solo
+  **Administrador y Editor** crean y editan ubicaciones y mapas. Autores y
+  Colaboradores no ven el menú. Se dan al activar y se quitan al desactivar.
 - Formularios del admin con nonce y `current_user_can( 'edit_post' )`.
 - Cada ajuste se limpia según su tipo (número con mínimo y máximo, color
-  hexadecimal, opción de una lista cerrada, adjunto existente).
+  hexadecimal, opción de una lista cerrada, imagen que quien guarda puede ver)
+  y se vuelve a validar al leerlo.
+- No salen en el mapa las ubicaciones con contraseña, borrador o privadas, ni
+  las que no tienen coordenadas. Un mapa con contraseña no se muestra.
+- Tope de 2000 ubicaciones por mapa.
+- Los mosaicos vienen de OpenStreetMap (`tile.openstreetmap.org`). Su política
+  de uso no admite sitios de mucho tráfico; para uno así conviene otro
+  proveedor de mosaicos.
+- Al borrar el plugin, las ubicaciones y mapas quedan en la base de datos, a
+  propósito: así no se pierden si se reinstala.
+- La revisión completa está en `AUDITORIA.md`.
 - Las ubicaciones no tienen página propia (`public => false`): no salen en el
   sitemap ni en las búsquedas.
 
@@ -89,13 +102,13 @@ WordPress 6.4 o superior y PHP 8.0 o superior.
 ## Archivos
 
 ```
-sw-mapa-ubicaciones.php            Arranque
-includes/class-swmu-tipos.php      Ubicaciones, Mapas, Categorías y Tipos
-includes/class-swmu-ajustes.php    Lista de ajustes, valores por defecto y limpieza
-includes/class-swmu-admin-*.php    Pantallas del admin
-includes/class-swmu-datos.php      Arma la ventanita, la lista y los filtros
-includes/class-swmu-shortcode.php  [sw_mapa id="…"]
-includes/class-swmu-cli.php        wp sw-mapa importar-laf
+mapa-ubicaciones.php            Arranque
+includes/class-mdu-tipos.php      Ubicaciones, Mapas, Categorías y Tipos
+includes/class-mdu-ajustes.php    Lista de ajustes, valores por defecto y limpieza
+includes/class-mdu-admin-*.php    Pantallas del admin
+includes/class-mdu-datos.php      Arma la ventanita, la lista y los filtros
+includes/class-mdu-shortcode.php  [mapa_ubicaciones id="…"]
+includes/class-mdu-cli.php        wp mapa-ubicaciones importar-laf
 assets/                            JS, CSS, íconos y Leaflet
 ```
 

@@ -2,7 +2,7 @@
 /**
  * Tipos de contenido: Ubicaciones y Mapas, y las dos categorías para filtrar.
  *
- * @package SW_Mapa_Ubicaciones
+ * @package Mapa_Ubicaciones
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -15,15 +15,85 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Las ubicaciones no tienen página propia (public = false): solo existen para
  * pintarse en un mapa. Así no aparecen en el sitemap ni en las búsquedas.
  */
-final class SWMU_Tipos {
+final class MDU_Tipos {
 
-	public const UBICACION = 'swmu_ubicacion';
-	public const MAPA      = 'swmu_mapa';
-	public const CATEGORIA = 'swmu_categoria';
-	public const TIPO      = 'swmu_tipo';
+	public const UBICACION = 'mdu_ubicacion';
+	public const MAPA      = 'mdu_mapa';
+	public const CATEGORIA = 'mdu_categoria';
+	public const TIPO      = 'mdu_tipo';
+
+	/** Versión de los permisos: se sube si cambia la lista de abajo. */
+	private const PERMISOS_VERSION = '1';
+
+	/** Roles que manejan ubicaciones y mapas. Autores y colaboradores, no. */
+	private const ROLES = [ 'administrator', 'editor' ];
 
 	public static function iniciar(): void {
 		add_action( 'init', [ self::class, 'registrar' ] );
+		add_action( 'init', [ self::class, 'revisar_permisos' ], 20 );
+	}
+
+	/**
+	 * Permisos propios de los dos tipos. Con capability_type 'post' cualquier
+	 * Autor podía publicar ubicaciones que salen en los mapas del sitio.
+	 *
+	 * @return string[]
+	 */
+	public static function permisos(): array {
+		$lista = [];
+		foreach ( [ 'mdu_ubicaciones', 'mdu_mapas' ] as $plural ) {
+			foreach ( [ 'edit', 'edit_others', 'edit_private', 'edit_published', 'publish', 'read_private', 'delete', 'delete_others', 'delete_private', 'delete_published' ] as $accion ) {
+				$lista[] = $accion . '_' . $plural;
+			}
+		}
+		return $lista;
+	}
+
+	/**
+	 * Categorías y tipos: crearlas pide manage_categories (como las del blog);
+	 * asignarlas, poder editar ubicaciones.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function permisos_taxonomia(): array {
+		return [
+			'manage_terms' => 'manage_categories',
+			'edit_terms'   => 'manage_categories',
+			'delete_terms' => 'manage_categories',
+			'assign_terms' => 'edit_mdu_ubicaciones',
+		];
+	}
+
+	public static function dar_permisos(): void {
+		foreach ( self::ROLES as $nombre ) {
+			$rol = get_role( $nombre );
+			if ( ! $rol ) {
+				continue;
+			}
+			foreach ( self::permisos() as $permiso ) {
+				$rol->add_cap( $permiso );
+			}
+		}
+		update_option( 'mdu_permisos_version', self::PERMISOS_VERSION );
+	}
+
+	public static function quitar_permisos(): void {
+		foreach ( wp_roles()->role_objects as $rol ) {
+			foreach ( self::permisos() as $permiso ) {
+				$rol->remove_cap( $permiso );
+			}
+		}
+		delete_option( 'mdu_permisos_version' );
+	}
+
+	/**
+	 * Para los sitios donde el plugin ya estaba activo al actualizar: el gancho
+	 * de activación no corre, así que se revisa una vez (la opción se carga sola).
+	 */
+	public static function revisar_permisos(): void {
+		if ( self::PERMISOS_VERSION !== get_option( 'mdu_permisos_version' ) ) {
+			self::dar_permisos();
+		}
 	}
 
 	public static function registrar(): void {
@@ -51,7 +121,7 @@ final class SWMU_Tipos {
 				'menu_icon'           => 'dashicons-location-alt',
 				'menu_position'       => 26,
 				'supports'            => [ 'title', 'thumbnail', 'page-attributes' ],
-				'capability_type'     => 'post',
+				'capability_type'     => [ 'mdu_ubicacion', 'mdu_ubicaciones' ],
 				'map_meta_cap'        => true,
 			]
 		);
@@ -77,7 +147,7 @@ final class SWMU_Tipos {
 				'show_in_rest'        => false,
 				'exclude_from_search' => true,
 				'supports'            => [ 'title' ],
-				'capability_type'     => 'post',
+				'capability_type'     => [ 'mdu_mapa', 'mdu_mapas' ],
 				'map_meta_cap'        => true,
 			]
 		);
@@ -101,6 +171,7 @@ final class SWMU_Tipos {
 				'show_admin_column' => true,
 				'show_in_rest'      => false,
 				'rewrite'           => false,
+				'capabilities'      => self::permisos_taxonomia(),
 			]
 		);
 
@@ -123,6 +194,7 @@ final class SWMU_Tipos {
 				'show_admin_column' => true,
 				'show_in_rest'      => false,
 				'rewrite'           => false,
+				'capabilities'      => self::permisos_taxonomia(),
 			]
 		);
 	}

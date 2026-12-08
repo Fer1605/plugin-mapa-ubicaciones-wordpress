@@ -5,14 +5,14 @@
  * Solo LEE los datos viejos: no los borra ni los cambia. Se puede correr dos
  * veces sin duplicar nada (cada ubicación nueva recuerda de qué punto viejo salió).
  *
- * @package SW_Mapa_Ubicaciones
+ * @package Mapa_Ubicaciones
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class SWMU_CLI {
+final class MDU_CLI {
 
 	/**
 	 * Copia los puntos de LocateAndFilter como ubicaciones de este plugin.
@@ -27,8 +27,8 @@ final class SWMU_CLI {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp sw-mapa importar-laf --prueba
-	 *     wp sw-mapa importar-laf
+	 *     wp mapa-ubicaciones importar-laf --prueba
+	 *     wp mapa-ubicaciones importar-laf
 	 *
 	 * @subcommand importar-laf
 	 *
@@ -49,8 +49,8 @@ final class SWMU_CLI {
 		WP_CLI::log( sprintf( 'Puntos encontrados: %d. Campos extra reconocidos: %s', count( $ids ), $mapa_campos ? implode( ', ', array_unique( array_values( $mapa_campos ) ) ) : 'ninguno' ) );
 
 		$terminos = [
-			'locateanythingmarkercategory' => SWMU_Tipos::CATEGORIA,
-			'locateanythingmarkertag'      => SWMU_Tipos::TIPO,
+			'locateanythingmarkercategory' => MDU_Tipos::CATEGORIA,
+			'locateanythingmarkertag'      => MDU_Tipos::TIPO,
 		];
 		$equivalencias = [];
 
@@ -72,9 +72,9 @@ final class SWMU_CLI {
 
 			$ya = get_posts(
 				[
-					'post_type'   => SWMU_Tipos::UBICACION,
-					'post_status' => 'any',
-					'meta_key'    => '_swmu_laf_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'post_type'   => MDU_Tipos::UBICACION,
+					'post_status' => [ 'any', 'trash' ], // Las de la papelera también cuentan: si no, se duplican.
+					'meta_key'    => '_mdu_laf_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 					'meta_value'  => $viejo_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 					'fields'      => 'ids',
 					'numberposts' => 1,
@@ -85,8 +85,8 @@ final class SWMU_CLI {
 				continue;
 			}
 
-			$lat = SWMU_Ajustes::coordenada( get_post_meta( $viejo_id, 'locate-anything-lat', true ), 90 );
-			$lng = SWMU_Ajustes::coordenada( get_post_meta( $viejo_id, 'locate-anything-lon', true ), 180 );
+			$lat = MDU_Ajustes::coordenada( get_post_meta( $viejo_id, 'locate-anything-lat', true ), 90 );
+			$lng = MDU_Ajustes::coordenada( get_post_meta( $viejo_id, 'locate-anything-lon', true ), 180 );
 			if ( null === $lat || null === $lng ) {
 				++$sin_coordenadas;
 				WP_CLI::log( "  Sin coordenadas (se crea igual, no saldrá en el mapa): {$titulo}" );
@@ -99,7 +99,7 @@ final class SWMU_CLI {
 
 			$nuevo_id = wp_insert_post(
 				[
-					'post_type'   => SWMU_Tipos::UBICACION,
+					'post_type'   => MDU_Tipos::UBICACION,
 					'post_status' => 'publish',
 					'post_title'  => wp_slash( $titulo ),
 					'menu_order'  => (int) get_post_field( 'menu_order', $viejo_id ),
@@ -111,10 +111,10 @@ final class SWMU_CLI {
 				continue;
 			}
 
-			update_post_meta( $nuevo_id, '_swmu_laf_id', $viejo_id );
+			update_post_meta( $nuevo_id, '_mdu_laf_id', $viejo_id );
 			if ( null !== $lat && null !== $lng ) {
-				update_post_meta( $nuevo_id, SWMU_Ajustes::META_LAT, $lat );
-				update_post_meta( $nuevo_id, SWMU_Ajustes::META_LNG, $lng );
+				update_post_meta( $nuevo_id, MDU_Ajustes::META_LAT, $lat );
+				update_post_meta( $nuevo_id, MDU_Ajustes::META_LNG, $lng );
 			}
 
 			// Campos extra con nombre reconocible.
@@ -123,21 +123,21 @@ final class SWMU_CLI {
 				if ( '' === $valor ) {
 					continue;
 				}
-				$tipo  = SWMU_Ajustes::campos_ubicacion()[ $campo ]['tipo'];
+				$tipo  = MDU_Ajustes::campos_ubicacion()[ $campo ]['tipo'];
 				$valor = match ( $tipo ) {
 					'url'   => esc_url_raw( $valor, [ 'http', 'https' ] ),
 					'email' => sanitize_email( $valor ),
 					default => sanitize_textarea_field( $valor ),
 				};
-				if ( '' !== $valor && '' === (string) get_post_meta( $nuevo_id, '_swmu_' . $campo, true ) ) {
-					update_post_meta( $nuevo_id, '_swmu_' . $campo, wp_slash( $valor ) );
+				if ( '' !== $valor && '' === (string) get_post_meta( $nuevo_id, '_mdu_' . $campo, true ) ) {
+					update_post_meta( $nuevo_id, '_mdu_' . $campo, wp_slash( $valor ) );
 				}
 			}
 
 			// El contenido del punto (casi siempre la dirección) pasa a «Texto adicional».
 			$contenido = trim( (string) get_post_field( 'post_content', $viejo_id ) );
 			if ( '' !== $contenido ) {
-				update_post_meta( $nuevo_id, '_swmu_texto', wp_slash( wp_kses( $contenido, SWMU_Admin_Ubicacion::html_permitido() ) ) );
+				update_post_meta( $nuevo_id, '_mdu_texto', wp_slash( wp_kses( $contenido, MDU_Admin_Ubicacion::html_permitido() ) ) );
 			}
 
 			$imagen = (int) get_post_thumbnail_id( $viejo_id );

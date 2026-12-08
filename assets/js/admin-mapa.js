@@ -6,7 +6,7 @@
 	'use strict';
 
 	$( function () {
-		$( '.swmu-color' ).wpColorPicker( {
+		$( '.mdu-color' ).wpColorPicker( {
 			change: function () {
 				setTimeout( pintarPin, 0 );
 			},
@@ -15,16 +15,16 @@
 			},
 		} );
 
-		$( '.swmu-imagen' ).each( function () {
+		$( '.mdu-imagen' ).each( function () {
 			var $caja = $( this );
 			var $campo = $caja.find( 'input[type=hidden]' );
-			var $vista = $caja.find( '.swmu-imagen__vista' );
-			var $quitar = $caja.find( '.swmu-imagen__quitar' );
-			var $nota = $caja.find( '.swmu-imagen__nota' );
+			var $vista = $caja.find( '.mdu-imagen__vista' );
+			var $quitar = $caja.find( '.mdu-imagen__quitar' );
+			var $nota = $caja.find( '.mdu-imagen__nota' );
 			var defecto = $caja.data( 'defecto' ) || '';
 			var marco = null;
 
-			$caja.find( '.swmu-imagen__elegir' ).on( 'click', function ( e ) {
+			$caja.find( '.mdu-imagen__elegir' ).on( 'click', function ( e ) {
 				e.preventDefault();
 				if ( ! marco ) {
 					marco = wp.media( {
@@ -59,7 +59,7 @@
 			} );
 		} );
 
-		$( '#swmu_pin_tamano' ).on( 'input change', pintarPin );
+		$( '#mdu_pin_tamano' ).on( 'input change', pintarPin );
 		pintarPin();
 
 		iniciarPestanas();
@@ -68,11 +68,11 @@
 
 	/* Pestañas. Recuerda la última abierta mientras dure la sesión del navegador. */
 	function iniciarPestanas() {
-		var $botones = $( '.swmu-pestana' );
+		var $botones = $( '.mdu-pestana' );
 		if ( ! $botones.length ) {
 			return;
 		}
-		var llave = 'swmu-pestana-' + ( $( '#post_ID' ).val() || 'nuevo' );
+		var llave = 'mdu-pestana-' + ( $( '#post_ID' ).val() || 'nuevo' );
 
 		function abrir( nombre, enfocar ) {
 			var $boton = $botones.filter( '[data-pestana="' + nombre + '"]' );
@@ -81,8 +81,8 @@
 			}
 			$botones.removeClass( 'is-activa' ).attr( { 'aria-selected': 'false', tabindex: '-1' } );
 			$boton.addClass( 'is-activa' ).attr( { 'aria-selected': 'true', tabindex: '0' } );
-			$( '.swmu-panel' ).prop( 'hidden', true );
-			$( '#swmu-panel-' + nombre ).prop( 'hidden', false );
+			$( '.mdu-panel' ).prop( 'hidden', true );
+			$( '#mdu-panel-' + nombre ).prop( 'hidden', false );
 			if ( enfocar ) {
 				$boton.trigger( 'focus' );
 			}
@@ -115,45 +115,45 @@
 
 	/* Campos que solo aplican según otro: data-si="vista=manual" o "lista_posicion!=ninguna". */
 	function iniciarCondiciones() {
-		var $condicionados = $( '.swmu-campo[data-si]' );
+		var $condicionados = $( '.mdu-campo[data-si]' );
 
 		function evaluar() {
 			$condicionados.each( function () {
 				var regla = String( $( this ).data( 'si' ) );
 				var distinto = regla.indexOf( '!=' ) !== -1;
 				var partes = regla.split( distinto ? '!=' : '=' );
-				var valor = $( '#swmu_' + partes[ 0 ] ).val();
+				var valor = $( '#mdu_' + partes[ 0 ] ).val();
 				var cumple = distinto ? valor !== partes[ 1 ] : valor === partes[ 1 ];
 				$( this ).prop( 'hidden', ! cumple );
 			} );
 		}
 
-		$( '.swmu-ajustes select' ).on( 'change', evaluar );
+		$( '.mdu-ajustes select' ).on( 'change', evaluar );
 		evaluar();
 	}
 
 	function pintarPin() {
-		var $vista = $( '#swmu-pin-vista' );
+		var $vista = $( '#mdu-pin-vista' );
 		if ( ! $vista.length ) {
 			return;
 		}
-		var color = $( '#swmu_pin_color' ).val() || '#e53935';
-		var circulo = $( '#swmu_pin_circulo_color' ).val() || '#ffffff';
-		var alto = parseInt( $( '#swmu_pin_tamano' ).val(), 10 ) || 40;
+		var color = $( '#mdu_pin_color' ).val() || '#e53935';
+		var circulo = $( '#mdu_pin_circulo_color' ).val() || '#ffffff';
+		var alto = parseInt( $( '#mdu_pin_tamano' ).val(), 10 ) || 40;
 		alto = Math.max( 24, Math.min( 80, alto ) );
 		var ancho = Math.round( ( alto * 32 ) / 44 );
-		var src = $( '.swmu-imagen[data-campo=swmu_pin_icono] .swmu-imagen__vista img' ).attr( 'src' );
+		var src = $( '.mdu-imagen[data-campo=mdu_pin_icono] .mdu-imagen__vista img' ).attr( 'src' );
 
-		var $pin = $( '<div class="swmu-pin-previa">' ).css( { width: ancho, height: alto } );
+		var $pin = $( '<div class="mdu-pin-previa">' ).css( { width: ancho, height: alto } );
 		var svg =
 			'<svg viewBox="0 0 32 44" aria-hidden="true"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 43 16 43s15-16 15-27.2C31 7.6 24.3 1 16 1z" fill="' +
 			color.replace( /[^#0-9a-fA-F]/g, '' ) +
 			'" stroke="rgba(0,0,0,.18)"/></svg>';
 		$pin.append( svg );
 		if ( src ) {
-			$pin.append( $( '<img class="swmu-pin-previa__icono" alt="">' ).attr( 'src', src ) );
+			$pin.append( $( '<img class="mdu-pin-previa__icono" alt="">' ).attr( 'src', src ) );
 		} else {
-			$pin.append( $( '<span class="swmu-pin-previa__circulo">' ).css( 'background', circulo ) );
+			$pin.append( $( '<span class="mdu-pin-previa__circulo">' ).css( 'background', circulo ) );
 		}
 		$vista.empty().append( $pin );
 	}

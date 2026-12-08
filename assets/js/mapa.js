@@ -1,5 +1,5 @@
 /**
- * SW Mapa de Ubicaciones: el mapa en la página.
+ * Mapa de Ubicaciones: el mapa en la página.
  *
  * Lee los datos que el servidor dejó en <script type="application/json"> y
  * arma el mapa, la lista, los filtros y la paginación. El HTML de cada
@@ -11,18 +11,18 @@
 	var ANCHO_PIN = 32 / 44; // Proporción del dibujo del pin.
 
 	function iniciarTodos( raiz ) {
-		( raiz || document ).querySelectorAll( '.swmu' ).forEach( iniciar );
+		( raiz || document ).querySelectorAll( '.mdu' ).forEach( iniciar );
 	}
 
 	function iniciar( caja ) {
-		if ( caja.dataset.swmuListo || typeof L === 'undefined' ) {
+		if ( caja.dataset.mduListo || typeof L === 'undefined' ) {
 			return;
 		}
-		var nodoDatos = caja.querySelector( '.swmu__datos' );
+		var nodoDatos = caja.querySelector( '.mdu__datos' );
 		if ( ! nodoDatos ) {
 			return;
 		}
-		caja.dataset.swmuListo = '1';
+		caja.dataset.mduListo = '1';
 
 		var cfg;
 		try {
@@ -31,10 +31,10 @@
 			return;
 		}
 
-		var nodoMapa = caja.querySelector( '.swmu__mapa' );
-		var nodoLista = caja.querySelector( '.swmu__lista' );
-		var nodoResultados = caja.querySelector( '.swmu__resultados' );
-		var nodoPaginas = caja.querySelector( '.swmu__paginas' );
+		var nodoMapa = caja.querySelector( '.mdu__mapa' );
+		var nodoLista = caja.querySelector( '.mdu__lista' );
+		var nodoResultados = caja.querySelector( '.mdu__resultados' );
+		var nodoPaginas = caja.querySelector( '.mdu__paginas' );
 
 		var estado = {
 			filtros: { cats: '', tipos: '' },
@@ -71,7 +71,7 @@
 			m.bindPopup( u.popup, {
 				maxWidth: 320,
 				minWidth: 250,
-				className: 'swmu-popup',
+				className: 'mdu-popup',
 				autoPanPadding: [ 24, 24 ],
 			} );
 			m.on( 'popupopen', function () {
@@ -90,19 +90,19 @@
 		} );
 
 		// Filtros.
-		caja.querySelectorAll( '.swmu-filtro__select' ).forEach( function ( sel ) {
+		caja.querySelectorAll( '.mdu-filtro__select' ).forEach( function ( sel ) {
 			sel.addEventListener( 'change', function () {
 				estado.filtros[ sel.dataset.filtro ] = sel.value;
 				aplicarFiltros( true );
 			} );
 		} );
-		caja.querySelectorAll( '.swmu-filtro--botones' ).forEach( function ( grupo ) {
+		caja.querySelectorAll( '.mdu-filtro--botones' ).forEach( function ( grupo ) {
 			grupo.addEventListener( 'click', function ( e ) {
-				var boton = e.target.closest( '.swmu-filtro__boton' );
+				var boton = e.target.closest( '.mdu-filtro__boton' );
 				if ( ! boton ) {
 					return;
 				}
-				grupo.querySelectorAll( '.swmu-filtro__boton' ).forEach( function ( b ) {
+				grupo.querySelectorAll( '.mdu-filtro__boton' ).forEach( function ( b ) {
 					var activo = b === boton;
 					b.classList.toggle( 'is-activo', activo );
 					b.setAttribute( 'aria-pressed', activo ? 'true' : 'false' );
@@ -118,23 +118,32 @@
 				if ( e.target.closest( 'a' ) ) {
 					return; // Botones de Waze, Maps, teléfono: que hagan lo suyo.
 				}
-				var item = e.target.closest( '.swmu__item' );
+				var item = e.target.closest( '.mdu__item' );
 				if ( item ) {
 					mostrar( Number( item.dataset.id ), true );
 				}
 			} );
 			nodoLista.addEventListener( 'keydown', function ( e ) {
-				if ( ( e.key === 'Enter' || e.key === ' ' ) && e.target.classList.contains( 'swmu__item' ) ) {
+				if ( ( e.key === 'Enter' || e.key === ' ' ) && e.target.classList.contains( 'mdu__item' ) ) {
 					e.preventDefault();
 					mostrar( Number( e.target.dataset.id ), true );
 				}
 			} );
 			if ( cfg.eventoLista === 'hover' ) {
+				// Pequeña espera: al pasar el ratón de largo por varios renglones
+				// el mapa no salta de uno a otro.
+				var esperaHover = null;
 				nodoLista.addEventListener( 'mouseover', function ( e ) {
-					var item = e.target.closest( '.swmu__item' );
+					var item = e.target.closest( '.mdu__item' );
+					clearTimeout( esperaHover );
 					if ( item && Number( item.dataset.id ) !== estado.activa ) {
-						mostrar( Number( item.dataset.id ), true );
+						esperaHover = setTimeout( function () {
+							mostrar( Number( item.dataset.id ), true );
+						}, 150 );
 					}
+				} );
+				nodoLista.addEventListener( 'mouseleave', function () {
+					clearTimeout( esperaHover );
 				} );
 			}
 		}
@@ -153,7 +162,6 @@
 
 		aplicarFiltros( false );
 
-		// Si el mapa nace oculto (pestañas, acordeones), recalcular al aparecer.
 		// Si el mapa nace oculto (pestañas, acordeones), se vuelve a encuadrar
 		// la primera vez que aparece con tamaño.
 		if ( 'ResizeObserver' in window ) {
@@ -168,6 +176,8 @@
 		}
 
 		/* ---------------------------------------------------------------- */
+
+		var esperaPrimera; // Sin "= null": se declara antes de la primera llamada.
 
 		function aplicarFiltros( porUsuario ) {
 			estado.visibles = cfg.ubicaciones.filter( function ( u ) {
@@ -187,7 +197,9 @@
 			if ( estado.visibles.length ) {
 				var primera = estado.visibles[ 0 ];
 				// Se espera a que termine el encuadre para que la ventanita no lo mueva a medias.
-				setTimeout( function () {
+				// Si se cambia el filtro antes, la espera anterior se cancela.
+				clearTimeout( esperaPrimera );
+				esperaPrimera = setTimeout( function () {
 					abrirSinMover( marcadores[ primera.id ], cfg.vista === 'manual' && ! porUsuario );
 				}, porUsuario ? 350 : 0 );
 			} else {
@@ -266,7 +278,7 @@
 					pintarLista();
 				}
 			}
-			nodoLista.querySelectorAll( '.swmu__item' ).forEach( function ( li ) {
+			nodoLista.querySelectorAll( '.mdu__item' ).forEach( function ( li ) {
 				var es = Number( li.dataset.id ) === id;
 				li.classList.toggle( 'is-activo', es );
 				li.setAttribute( 'aria-current', es ? 'true' : 'false' );
@@ -310,7 +322,7 @@
 			nodoLista.innerHTML = '';
 			pedazo.forEach( function ( u ) {
 				var li = document.createElement( 'li' );
-				li.className = 'swmu__item' + ( u.id === estado.activa ? ' is-activo' : '' );
+				li.className = 'mdu__item' + ( u.id === estado.activa ? ' is-activo' : '' );
 				li.dataset.id = String( u.id );
 				li.tabIndex = 0;
 				li.setAttribute( 'aria-current', u.id === estado.activa ? 'true' : 'false' );
@@ -338,7 +350,7 @@
 			numerosVisibles( actual, paginas ).forEach( function ( n ) {
 				if ( n === '…' ) {
 					var s = document.createElement( 'span' );
-					s.className = 'swmu__puntos';
+					s.className = 'mdu__puntos';
 					s.textContent = '…';
 					nodoPaginas.appendChild( s );
 				} else {
@@ -357,7 +369,7 @@
 		function botonPagina( n, texto, etiqueta, apagado ) {
 			var b = document.createElement( 'button' );
 			b.type = 'button';
-			b.className = 'swmu__pagina';
+			b.className = 'mdu__pagina';
 			b.dataset.pagina = String( n );
 			b.textContent = texto;
 			b.setAttribute( 'aria-label', etiqueta );
@@ -393,13 +405,13 @@
 		var alto = pin.tamano;
 		var ancho = Math.round( alto * ANCHO_PIN );
 		var centro = pin.icono
-			? '<img class="swmu-pin__icono" src="' + pin.icono.replace( /["<>]/g, encodeURIComponent ) + '" alt="">'
-			: '<span class="swmu-pin__circulo"></span>';
+			? '<img class="mdu-pin__icono" src="' + pin.icono.replace( /["<>]/g, encodeURIComponent ) + '" alt="">'
+			: '<span class="mdu-pin__circulo"></span>';
 
 		return L.divIcon( {
-			className: 'swmu-pin',
+			className: 'mdu-pin',
 			html:
-				'<svg class="swmu-pin__forma" viewBox="0 0 32 44" aria-hidden="true" focusable="false">' +
+				'<svg class="mdu-pin__forma" viewBox="0 0 32 44" aria-hidden="true" focusable="false">' +
 				'<path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 43 16 43s15-16 15-27.2C31 7.6 24.3 1 16 1z"/></svg>' +
 				centro,
 			iconSize: [ ancho, alto ],

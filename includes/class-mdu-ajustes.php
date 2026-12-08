@@ -10,18 +10,18 @@
  * teníamos: lista a la izquierda en un tercio del ancho, mapa de 500 px,
  * esquinas de 5 px, letra de 15 px, Waze y Google Maps encendidos.
  *
- * @package SW_Mapa_Ubicaciones
+ * @package Mapa_Ubicaciones
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class SWMU_Ajustes {
+final class MDU_Ajustes {
 
-	public const META_AJUSTES = '_swmu_ajustes';
-	public const META_LAT     = '_swmu_lat';
-	public const META_LNG     = '_swmu_lng';
+	public const META_AJUSTES = '_mdu_ajustes';
+	public const META_LAT     = '_mdu_lat';
+	public const META_LNG     = '_mdu_lng';
 
 	/** Campos que se pueden mostrar en la ventanita y en la lista. */
 	public const CAMPOS_VISIBLES = [
@@ -136,7 +136,11 @@ final class SWMU_Ajustes {
 		$ajustes   = [];
 
 		foreach ( self::esquema() as $clave => $def ) {
-			$ajustes[ $clave ] = array_key_exists( $clave, $guardados ) ? $guardados[ $clave ] : $def['defecto'];
+			// Lo guardado se vuelve a validar: pudo llegar por una importación o por código.
+			$ajustes[ $clave ] = array_key_exists( $clave, $guardados ) ? self::valor( $def, $guardados[ $clave ] ) : $def['defecto'];
+		}
+		if ( $ajustes['zoom_min'] > $ajustes['zoom_max'] ) {
+			$ajustes['zoom_min'] = $ajustes['zoom_max'];
 		}
 
 		return $ajustes;
@@ -148,62 +152,23 @@ final class SWMU_Ajustes {
 	 * Las casillas sin marcar no llegan en el POST: por eso un bool ausente es
 	 * false y un conjunto ausente es vacío, no el valor por defecto.
 	 *
-	 * @param array<string, mixed> $entrada Datos sin limpiar (ya sin barras).
+	 * @param array<string, mixed> $entrada    Datos sin limpiar (ya sin barras).
+	 * @param array<string, mixed> $anteriores Ajustes que ya tenía el mapa.
 	 * @return array<string, mixed>
 	 */
-	public static function limpiar( array $entrada ): array {
+	public static function limpiar( array $entrada, array $anteriores = [] ): array {
 		$limpio = [];
 
 		foreach ( self::esquema() as $clave => $def ) {
-			$valor = $entrada[ $clave ] ?? null;
+			$valor = self::valor( $def, $entrada[ $clave ] ?? null );
 
-			switch ( $def['tipo'] ) {
-				case 'int':
-					$n                = is_numeric( $valor ) ? (int) $valor : (int) $def['defecto'];
-					$limpio[ $clave ] = max( (int) $def['min'], min( (int) $def['max'], $n ) );
-					break;
-
-				case 'lat':
-					$limpio[ $clave ] = self::coordenada( $valor, 90 ) ?? (float) $def['defecto'];
-					break;
-
-				case 'lng':
-					$limpio[ $clave ] = self::coordenada( $valor, 180 ) ?? (float) $def['defecto'];
-					break;
-
-				case 'bool':
-					$limpio[ $clave ] = ! empty( $valor );
-					break;
-
-				case 'opcion':
-					$valor            = is_string( $valor ) ? $valor : '';
-					$limpio[ $clave ] = in_array( $valor, $def['opciones'], true ) ? $valor : $def['defecto'];
-					break;
-
-				case 'conjunto':
-					$valor            = is_array( $valor ) ? array_map( 'strval', array_filter( $valor, 'is_scalar' ) ) : [];
-					$limpio[ $clave ] = array_values( array_intersect( $def['opciones'], $valor ) );
-					break;
-
-				case 'texto':
-					$limpio[ $clave ] = is_string( $valor ) ? sanitize_text_field( $valor ) : $def['defecto'];
-					break;
-
-				case 'color':
-					$color            = is_string( $valor ) ? sanitize_hex_color( $valor ) : null;
-					$limpio[ $clave ] = $color ? $color : $def['defecto'];
-					break;
-
-				case 'adjunto':
-					$id               = is_numeric( $valor ) ? absint( $valor ) : 0;
-					$limpio[ $clave ] = ( $id && wp_attachment_is_image( $id ) ) ? $id : 0;
-					break;
-
-				case 'ids':
-					$valor            = is_array( $valor ) ? array_filter( $valor, 'is_scalar' ) : [];
-					$limpio[ $clave ] = array_values( array_filter( array_map( 'absint', $valor ) ) );
-					break;
+			// Una imagen nueva solo se acepta si quien guarda puede verla: si no,
+			// probando IDs podría sacar la URL de imágenes privadas de otros.
+			if ( 'adjunto' === $def['tipo'] && $valor && (int) ( $anteriores[ $clave ] ?? 0 ) !== $valor && ! current_user_can( 'read_post', $valor ) ) {
+				$valor = 0;
 			}
+
+			$limpio[ $clave ] = $valor;
 		}
 
 		// El zoom mínimo no puede pasar al máximo.
@@ -212,6 +177,54 @@ final class SWMU_Ajustes {
 		}
 
 		return $limpio;
+	}
+
+	/**
+	 * Un valor limpio según su tipo del esquema.
+	 *
+	 * @param array<string, mixed> $def   Definición del esquema.
+	 * @param mixed                $valor Valor recibido.
+	 * @return mixed
+	 */
+	private static function valor( array $def, mixed $valor ): mixed {
+		switch ( $def['tipo'] ) {
+			case 'int':
+				$n = is_numeric( $valor ) ? (int) $valor : (int) $def['defecto'];
+				return max( (int) $def['min'], min( (int) $def['max'], $n ) );
+
+			case 'lat':
+				return self::coordenada( $valor, 90 ) ?? (float) $def['defecto'];
+
+			case 'lng':
+				return self::coordenada( $valor, 180 ) ?? (float) $def['defecto'];
+
+			case 'bool':
+				return ! empty( $valor );
+
+			case 'opcion':
+				$valor = is_string( $valor ) ? $valor : '';
+				return in_array( $valor, $def['opciones'], true ) ? $valor : $def['defecto'];
+
+			case 'conjunto':
+				$valor = is_array( $valor ) ? array_map( 'strval', array_filter( $valor, 'is_scalar' ) ) : [];
+				return array_values( array_intersect( $def['opciones'], $valor ) );
+
+			case 'texto':
+				return is_string( $valor ) ? sanitize_text_field( $valor ) : $def['defecto'];
+
+			case 'color':
+				$color = is_string( $valor ) ? sanitize_hex_color( $valor ) : null;
+				return $color ? $color : $def['defecto'];
+
+			case 'adjunto':
+				$id = is_numeric( $valor ) ? absint( $valor ) : 0;
+				return ( $id && wp_attachment_is_image( $id ) ) ? $id : 0;
+
+			case 'ids':
+				$valor = is_array( $valor ) ? array_filter( $valor, 'is_scalar' ) : [];
+				return array_values( array_filter( array_map( 'absint', $valor ) ) );
+		}
+		return $def['defecto'];
 	}
 
 	/**

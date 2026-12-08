@@ -6,14 +6,17 @@
  * Todo el HTML se arma y se escapa aquí, en el servidor. El navegador solo lo
  * coloca: no concatena textos de la base de datos.
  *
- * @package SW_Mapa_Ubicaciones
+ * @package Mapa_Ubicaciones
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class SWMU_Datos {
+final class MDU_Datos {
+
+	/** Máximo de ubicaciones por mapa. */
+	public const TOPE = 2000;
 
 	/**
 	 * Ubicaciones publicadas del mapa, con coordenadas, en el orden elegido.
@@ -23,15 +26,19 @@ final class SWMU_Datos {
 	 */
 	public static function ubicaciones( array $ajustes ): array {
 		$args = [
-			'post_type'              => SWMU_Tipos::UBICACION,
+			'post_type'              => MDU_Tipos::UBICACION,
 			'post_status'            => 'publish',
-			'posts_per_page'         => 2000,
+			'has_password'           => false, // Las protegidas con contraseña no salen.
+			'posts_per_page'         => self::TOPE,
 			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'suppress_filters'       => true,
 			'update_post_term_cache' => true,
+			'update_post_meta_cache' => true,
 			'meta_query'             => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				'relation' => 'AND',
-				[ 'key' => SWMU_Ajustes::META_LAT, 'compare' => 'EXISTS' ],
-				[ 'key' => SWMU_Ajustes::META_LNG, 'compare' => 'EXISTS' ],
+				[ 'key' => MDU_Ajustes::META_LAT, 'value' => '', 'compare' => '!=' ],
+				[ 'key' => MDU_Ajustes::META_LNG, 'value' => '', 'compare' => '!=' ],
 			],
 			'orderby'                => 'titulo' === $ajustes['orden'] ? [ 'title' => 'ASC' ] : [ 'menu_order' => 'ASC', 'title' => 'ASC' ],
 		];
@@ -39,7 +46,7 @@ final class SWMU_Datos {
 		if ( ! empty( $ajustes['categorias_incluidas'] ) ) {
 			$args['tax_query'] = [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 				[
-					'taxonomy'         => SWMU_Tipos::CATEGORIA,
+					'taxonomy'         => MDU_Tipos::CATEGORIA,
 					'field'            => 'term_id',
 					'terms'            => array_map( 'intval', $ajustes['categorias_incluidas'] ),
 					'include_children' => true,
@@ -47,7 +54,10 @@ final class SWMU_Datos {
 			];
 		}
 
-		return get_posts( $args );
+		$consulta = new WP_Query( $args );
+		// Una sola consulta para todas las imágenes destacadas, no una por ubicación.
+		update_post_thumbnail_cache( $consulta );
+		return $consulta->posts;
 	}
 
 	/**
@@ -59,9 +69,13 @@ final class SWMU_Datos {
 	 */
 	public static function para_js( array $ubicaciones, array $ajustes ): array {
 		$salida = [];
+		$con_lista = 'ninguna' !== $ajustes['lista_posicion'];
 		foreach ( $ubicaciones as $u ) {
-			$lat = (float) get_post_meta( $u->ID, SWMU_Ajustes::META_LAT, true );
-			$lng = (float) get_post_meta( $u->ID, SWMU_Ajustes::META_LNG, true );
+			$lat = MDU_Ajustes::coordenada( get_post_meta( $u->ID, MDU_Ajustes::META_LAT, true ), 90 );
+			$lng = MDU_Ajustes::coordenada( get_post_meta( $u->ID, MDU_Ajustes::META_LNG, true ), 180 );
+			if ( null === $lat || null === $lng ) {
+				continue; // Coordenada vacía o inválida: sin esto el pin caería en 0,0.
+			}
 
 			$salida[] = [
 				'id'     => $u->ID,
@@ -69,10 +83,11 @@ final class SWMU_Datos {
 				'lng'    => $lng,
 				// Texto plano para el «title» del pin: sin las entidades que pone wptexturize.
 				'titulo' => html_entity_decode( wp_strip_all_tags( get_the_title( $u ) ), ENT_QUOTES, 'UTF-8' ),
-				'cats'   => self::terminos_con_ancestros( $u->ID, SWMU_Tipos::CATEGORIA ),
-				'tipos'  => self::terminos_con_ancestros( $u->ID, SWMU_Tipos::TIPO ),
+				'cats'   => self::terminos_con_ancestros( $u->ID, MDU_Tipos::CATEGORIA ),
+				'tipos'  => self::terminos_con_ancestros( $u->ID, MDU_Tipos::TIPO ),
 				'popup'  => self::ficha( $u, $lat, $lng, $ajustes, 'popup' ),
-				'lista'  => self::ficha( $u, $lat, $lng, $ajustes, 'lista' ),
+				// Sin lista no hace falta su HTML: la página pesa la mitad.
+				'lista'  => $con_lista ? self::ficha( $u, $lat, $lng, $ajustes, 'lista' ) : '',
 			];
 		}
 		return $salida;
@@ -85,12 +100,13 @@ final class SWMU_Datos {
 	 * @return int[]
 	 */
 	private static function terminos_con_ancestros( int $post_id, string $taxonomia ): array {
-		$ids = wp_get_object_terms( $post_id, $taxonomia, [ 'fields' => 'ids' ] );
-		if ( is_wp_error( $ids ) ) {
+		// get_the_terms usa la caché que ya cargó la consulta: sin consultas extra.
+		$terminos = get_the_terms( $post_id, $taxonomia );
+		if ( ! is_array( $terminos ) ) {
 			return [];
 		}
 		$todos = [];
-		foreach ( $ids as $id ) {
+		foreach ( wp_list_pluck( $terminos, 'term_id' ) as $id ) {
 			$todos[] = (int) $id;
 			foreach ( get_ancestors( (int) $id, $taxonomia, 'taxonomy' ) as $ancestro ) {
 				$todos[] = (int) $ancestro;
@@ -110,31 +126,31 @@ final class SWMU_Datos {
 		$html   = '';
 
 		if ( in_array( 'imagen', $campos, true ) && has_post_thumbnail( $u ) ) {
-			$html .= '<div class="swmu-ficha__imagen">' . get_the_post_thumbnail( $u, 'medium', [ 'loading' => 'popup' === $donde ? 'eager' : 'lazy', 'alt' => '' ] ) . '</div>';
+			$html .= '<div class="mdu-ficha__imagen">' . get_the_post_thumbnail( $u, 'medium', [ 'loading' => 'popup' === $donde ? 'eager' : 'lazy', 'alt' => '' ] ) . '</div>';
 		}
 
-		$html .= '<p class="swmu-ficha__titulo">' . esc_html( get_the_title( $u ) ) . '</p>';
+		$html .= '<p class="mdu-ficha__titulo">' . esc_html( get_the_title( $u ) ) . '</p>';
 
 		$datos = '';
 		foreach ( $campos as $campo ) {
 			if ( 'imagen' === $campo ) {
 				continue;
 			}
-			$valor = (string) get_post_meta( $u->ID, '_swmu_' . $campo, true );
+			$valor = (string) get_post_meta( $u->ID, '_mdu_' . $campo, true );
 			if ( '' === trim( $valor ) ) {
 				continue;
 			}
 			$datos .= self::dato( $campo, $valor );
 		}
 		if ( $datos ) {
-			$html .= '<div class="swmu-ficha__datos">' . $datos . '</div>';
+			$html .= '<div class="mdu-ficha__datos">' . $datos . '</div>';
 		}
 
 		$con_waze = ! empty( $ajustes[ 'popup' === $donde ? 'boton_waze_popup' : 'boton_waze_lista' ] );
 		$con_maps = ! empty( $ajustes[ 'popup' === $donde ? 'boton_maps_popup' : 'boton_maps_lista' ] );
 
 		if ( $con_waze || $con_maps ) {
-			$html .= '<div class="swmu-acciones">';
+			$html .= '<div class="mdu-acciones">';
 			if ( $con_waze ) {
 				$html .= self::boton( self::url_waze( $lat, $lng ), (string) $ajustes['texto_boton_waze'], 'waze', (int) $ajustes['icono_waze'] );
 			}
@@ -144,7 +160,7 @@ final class SWMU_Datos {
 			$html .= '</div>';
 		}
 
-		return '<div class="swmu-ficha swmu-ficha--' . esc_attr( $donde ) . '">' . $html . '</div>';
+		return '<div class="mdu-ficha mdu-ficha--' . esc_attr( $donde ) . '">' . $html . '</div>';
 	}
 
 	public static function url_waze( float $lat, float $lng ): string {
@@ -167,8 +183,8 @@ final class SWMU_Datos {
 	 * Un dato con su ícono. Teléfono, correo, web e Instagram van como enlace.
 	 */
 	private static function dato( string $campo, string $valor ): string {
-		$clase = 'swmu-dato swmu-dato--' . $campo;
-		$icono = SWMU_Iconos::get( $campo );
+		$clase = 'mdu-dato mdu-dato--' . $campo;
+		$icono = MDU_Iconos::get( $campo );
 
 		switch ( $campo ) {
 			case 'telefono':
@@ -192,7 +208,7 @@ final class SWMU_Datos {
 				break;
 
 			case 'texto':
-				$contenido = wpautop( wp_kses( $valor, SWMU_Admin_Ubicacion::html_permitido() ) );
+				$contenido = wpautop( wp_kses( $valor, MDU_Admin_Ubicacion::html_permitido() ) );
 				return '<div class="' . esc_attr( $clase ) . '">' . $contenido . '</div>';
 
 			default:
@@ -216,7 +232,7 @@ final class SWMU_Datos {
 		}
 		$icono = '<img src="' . esc_url( $src ) . '" alt="" width="18" height="18">';
 
-		return '<a class="swmu-boton swmu-boton--' . esc_attr( $tipo ) . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">'
+		return '<a class="mdu-boton mdu-boton--' . esc_attr( $tipo ) . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">'
 			. $icono . '<span>' . esc_html( $texto ) . '</span></a>';
 	}
 
@@ -225,7 +241,7 @@ final class SWMU_Datos {
 	 * no tenga otros elegidos en «Ventanita del pin».
 	 */
 	public static function icono_predeterminado( string $tipo ): string {
-		return SWMU_URL . 'assets/img/' . ( 'waze' === $tipo ? 'waze.svg' : 'google-maps.svg' );
+		return MDU_URL . 'assets/img/' . ( 'waze' === $tipo ? 'waze.svg' : 'google-maps.svg' );
 	}
 
 	/**
@@ -286,7 +302,7 @@ final class SWMU_Datos {
  * Íconos en SVG, dibujados aquí (sin fuentes de íconos ni CDN).
  * Usan currentColor para tomar el color del texto o del botón.
  */
-final class SWMU_Iconos {
+final class MDU_Iconos {
 
 	private const TRAZOS = [
 		'direccion' => '<path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -301,6 +317,6 @@ final class SWMU_Iconos {
 		if ( ! isset( self::TRAZOS[ $nombre ] ) ) {
 			return '';
 		}
-		return '<svg class="swmu-icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . self::TRAZOS[ $nombre ] . '</svg>';
+		return '<svg class="mdu-icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . self::TRAZOS[ $nombre ] . '</svg>';
 	}
 }

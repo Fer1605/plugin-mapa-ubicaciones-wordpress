@@ -5,9 +5,9 @@
 ( function () {
 	'use strict';
 
-	var campoLat = document.getElementById( 'swmu_lat' );
-	var campoLng = document.getElementById( 'swmu_lng' );
-	var nodoMapa = document.getElementById( 'swmu-mapa-admin' );
+	var campoLat = document.getElementById( 'mdu_lat' );
+	var campoLng = document.getElementById( 'mdu_lng' );
+	var nodoMapa = document.getElementById( 'mdu-mapa-admin' );
 
 	if ( ! campoLat || ! campoLng || ! nodoMapa || typeof L === 'undefined' ) {
 		return;
