@@ -120,7 +120,7 @@ final class MDU_Tipos {
 				'exclude_from_search' => true,
 				'menu_icon'           => 'dashicons-location-alt',
 				'menu_position'       => 26,
-				'supports'            => [ 'title', 'thumbnail', 'page-attributes' ],
+				'supports'            => [ 'title', 'excerpt', 'thumbnail', 'page-attributes' ],
 				'capability_type'     => [ 'mdu_ubicacion', 'mdu_ubicaciones' ],
 				'map_meta_cap'        => true,
 			]

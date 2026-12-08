@@ -31,6 +31,7 @@ final class MDU_Ajustes {
 		'correo'    => 'Correo',
 		'web'       => 'Sitio web',
 		'instagram' => 'Instagram',
+		'resumen'   => 'Resumen (extracto)',
 		'texto'     => 'Texto adicional',
 		'imagen'    => 'Imagen destacada',
 	];

@@ -95,6 +95,9 @@ wp mapa-ubicaciones importar-laf
 - LocateAndFilter ordenaba la lista por fecha, del más nuevo al más viejo; el
   importador pone ese puesto en el campo **Orden**, para que el diseño propio
   del plugin salga en el mismo orden.
+- El **extracto** de cada punto (`|excerpt|` en las plantillas de LocateAndFilter)
+  se copia al extracto de la ubicación. En el panel del mapa se muestra con el
+  dato «Resumen (extracto)», en la lista o en la ventanita (desde la 1.2.3).
 - Los enlaces viejos de Waze y Maps **no** se copian: los botones se arman
   solos con la latitud y la longitud.
 - **No borra ni cambia nada de LocateAndFilter**, y se puede correr dos veces
@@ -213,7 +216,7 @@ document.addEventListener('mdu:listo', function (e) {
 
 Clases útiles: `.mdu__lateral` (columna de la lista), `.mdu__item`
 (`.is-activo` la abierta), `.mdu-ficha__titulo`, `.mdu-dato--direccion`,
-`--telefono`, `--correo`, `--horario`, `--web`, `--instagram`, `--texto`,
+`--telefono`, `--correo`, `--horario`, `--web`, `--instagram`, `--resumen`, `--texto`,
 `.mdu-ficha--lista` / `.mdu-ficha--popup`, `.mdu-popup` (ventanita),
 `.mdu-pin` y `.marker-cluster` (burbuja de agrupar).
 

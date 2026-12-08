@@ -136,7 +136,8 @@ final class MDU_Datos {
 			if ( 'imagen' === $campo ) {
 				continue;
 			}
-			$valor = (string) get_post_meta( $u->ID, '_mdu_' . $campo, true );
+			// El resumen es el extracto de WordPress (el importador lo trae de LocateAndFilter).
+			$valor = 'resumen' === $campo ? (string) $u->post_excerpt : (string) get_post_meta( $u->ID, '_mdu_' . $campo, true );
 			if ( '' === trim( $valor ) ) {
 				continue;
 			}
