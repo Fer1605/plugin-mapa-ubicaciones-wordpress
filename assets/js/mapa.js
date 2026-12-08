@@ -1,0 +1,435 @@
+/**
+ * SW Mapa de Ubicaciones: el mapa en la página.
+ *
+ * Lee los datos que el servidor dejó en <script type="application/json"> y
+ * arma el mapa, la lista, los filtros y la paginación. El HTML de cada
+ * ubicación ya viene escapado del servidor.
+ */
+( function () {
+	'use strict';
+
+	var ANCHO_PIN = 32 / 44; // Proporción del dibujo del pin.
+
+	function iniciarTodos( raiz ) {
+		( raiz || document ).querySelectorAll( '.swmu' ).forEach( iniciar );
+	}
+
+	function iniciar( caja ) {
+		if ( caja.dataset.swmuListo || typeof L === 'undefined' ) {
+			return;
+		}
+		var nodoDatos = caja.querySelector( '.swmu__datos' );
+		if ( ! nodoDatos ) {
+			return;
+		}
+		caja.dataset.swmuListo = '1';
+
+		var cfg;
+		try {
+			cfg = JSON.parse( nodoDatos.textContent );
+		} catch ( e ) {
+			return;
+		}
+
+		var nodoMapa = caja.querySelector( '.swmu__mapa' );
+		var nodoLista = caja.querySelector( '.swmu__lista' );
+		var nodoResultados = caja.querySelector( '.swmu__resultados' );
+		var nodoPaginas = caja.querySelector( '.swmu__paginas' );
+
+		var estado = {
+			filtros: { cats: '', tipos: '' },
+			visibles: [],
+			pagina: 1,
+			activa: null,
+			desdeLista: false,
+		};
+
+		var mapa = L.map( nodoMapa, {
+			scrollWheelZoom: !! cfg.rueda,
+			minZoom: cfg.zoomMin,
+			maxZoom: cfg.zoomMax,
+			attributionControl: true,
+		} );
+		mapa.attributionControl.setPrefix( '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' );
+
+		L.tileLayer( 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+			maxZoom: 19,
+			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+		} ).addTo( mapa );
+
+		var icono = crearIcono( cfg.pin );
+		var capa = L.featureGroup().addTo( mapa );
+		var marcadores = {};
+
+		cfg.ubicaciones.forEach( function ( u ) {
+			var m = L.marker( [ u.lat, u.lng ], {
+				icon: icono,
+				title: u.titulo,
+				alt: u.titulo,
+				riseOnHover: true,
+			} );
+			m.bindPopup( u.popup, {
+				maxWidth: 320,
+				minWidth: 250,
+				className: 'swmu-popup',
+				autoPanPadding: [ 24, 24 ],
+			} );
+			m.on( 'popupopen', function () {
+				// Desde la lista no se desplaza la lista (ya se está viendo ese renglón).
+				marcarActiva( u.id, ! estado.desdeLista );
+				estado.desdeLista = false;
+			} );
+			if ( cfg.eventoPin === 'hover' ) {
+				m.on( 'mouseover', function () {
+					if ( ! m.isPopupOpen() ) {
+						m.openPopup();
+					}
+				} );
+			}
+			marcadores[ u.id ] = m;
+		} );
+
+		// Filtros.
+		caja.querySelectorAll( '.swmu-filtro__select' ).forEach( function ( sel ) {
+			sel.addEventListener( 'change', function () {
+				estado.filtros[ sel.dataset.filtro ] = sel.value;
+				aplicarFiltros( true );
+			} );
+		} );
+		caja.querySelectorAll( '.swmu-filtro--botones' ).forEach( function ( grupo ) {
+			grupo.addEventListener( 'click', function ( e ) {
+				var boton = e.target.closest( '.swmu-filtro__boton' );
+				if ( ! boton ) {
+					return;
+				}
+				grupo.querySelectorAll( '.swmu-filtro__boton' ).forEach( function ( b ) {
+					var activo = b === boton;
+					b.classList.toggle( 'is-activo', activo );
+					b.setAttribute( 'aria-pressed', activo ? 'true' : 'false' );
+				} );
+				estado.filtros[ grupo.dataset.filtro ] = boton.dataset.valor;
+				aplicarFiltros( true );
+			} );
+		} );
+
+		// Lista: clic o paso del ratón.
+		if ( nodoLista ) {
+			nodoLista.addEventListener( 'click', function ( e ) {
+				if ( e.target.closest( 'a' ) ) {
+					return; // Botones de Waze, Maps, teléfono: que hagan lo suyo.
+				}
+				var item = e.target.closest( '.swmu__item' );
+				if ( item ) {
+					mostrar( Number( item.dataset.id ), true );
+				}
+			} );
+			nodoLista.addEventListener( 'keydown', function ( e ) {
+				if ( ( e.key === 'Enter' || e.key === ' ' ) && e.target.classList.contains( 'swmu__item' ) ) {
+					e.preventDefault();
+					mostrar( Number( e.target.dataset.id ), true );
+				}
+			} );
+			if ( cfg.eventoLista === 'hover' ) {
+				nodoLista.addEventListener( 'mouseover', function ( e ) {
+					var item = e.target.closest( '.swmu__item' );
+					if ( item && Number( item.dataset.id ) !== estado.activa ) {
+						mostrar( Number( item.dataset.id ), true );
+					}
+				} );
+			}
+		}
+
+		if ( nodoPaginas ) {
+			nodoPaginas.addEventListener( 'click', function ( e ) {
+				var boton = e.target.closest( 'button[data-pagina]' );
+				if ( ! boton || boton.disabled ) {
+					return;
+				}
+				estado.pagina = Number( boton.dataset.pagina );
+				pintarLista();
+				nodoLista.scrollTop = 0;
+			} );
+		}
+
+		aplicarFiltros( false );
+
+		// Si el mapa nace oculto (pestañas, acordeones), recalcular al aparecer.
+		// Si el mapa nace oculto (pestañas, acordeones), se vuelve a encuadrar
+		// la primera vez que aparece con tamaño.
+		if ( 'ResizeObserver' in window ) {
+			var sinTamano = nodoMapa.offsetWidth === 0 || nodoMapa.offsetHeight === 0;
+			new ResizeObserver( function () {
+				mapa.invalidateSize();
+				if ( sinTamano && nodoMapa.offsetWidth > 0 && nodoMapa.offsetHeight > 0 ) {
+					sinTamano = false;
+					aplicarFiltros( false );
+				}
+			} ).observe( nodoMapa );
+		}
+
+		/* ---------------------------------------------------------------- */
+
+		function aplicarFiltros( porUsuario ) {
+			estado.visibles = cfg.ubicaciones.filter( function ( u ) {
+				return coincide( u.cats, estado.filtros.cats ) && coincide( u.tipos, estado.filtros.tipos );
+			} );
+			estado.pagina = 1;
+
+			capa.clearLayers();
+			estado.visibles.forEach( function ( u ) {
+				capa.addLayer( marcadores[ u.id ] );
+			} );
+
+			encuadrar( porUsuario );
+			pintarLista();
+
+			// La primera ubicación siempre empieza con su ventanita abierta.
+			if ( estado.visibles.length ) {
+				var primera = estado.visibles[ 0 ];
+				// Se espera a que termine el encuadre para que la ventanita no lo mueva a medias.
+				setTimeout( function () {
+					abrirSinMover( marcadores[ primera.id ], cfg.vista === 'manual' && ! porUsuario );
+				}, porUsuario ? 350 : 0 );
+			} else {
+				estado.activa = null;
+			}
+		}
+
+		// Con «Centro y zoom fijos» la ventanita inicial no debe correr el mapa.
+		function abrirSinMover( m, quieto ) {
+			var popup = m.getPopup();
+			if ( quieto && popup ) {
+				popup.options.autoPan = false;
+				m.openPopup();
+				popup.options.autoPan = true;
+			} else {
+				m.openPopup();
+			}
+		}
+
+		function coincide( ids, filtro ) {
+			return filtro === '' || ids.indexOf( Number( filtro ) ) !== -1;
+		}
+
+		function encuadrar( animar ) {
+			var lista = estado.visibles;
+			if ( cfg.vista === 'manual' && ! animar ) {
+				mapa.setView( cfg.centro, cfg.zoom );
+				return;
+			}
+			if ( ! lista.length ) {
+				mapa.setView( cfg.centro, cfg.zoom );
+				return;
+			}
+			if ( lista.length === 1 ) {
+				mapa.setView( [ lista[ 0 ].lat, lista[ 0 ].lng ], cfg.zoomSeleccion, { animate: animar } );
+				return;
+			}
+			mapa.fitBounds( capa.getBounds(), {
+				padding: [ 48, 48 ],
+				maxZoom: cfg.zoomSeleccion,
+				animate: animar,
+			} );
+		}
+
+		function mostrar( id, mover ) {
+			var m = marcadores[ id ];
+			if ( ! m ) {
+				return;
+			}
+			estado.desdeLista = ! m.isPopupOpen();
+			if ( mover ) {
+				mapa.setView( m.getLatLng(), Math.max( mapa.getZoom(), cfg.zoomSeleccion ), { animate: true } );
+			}
+			m.openPopup();
+		}
+
+		function marcarActiva( id, desdeMapa ) {
+			estado.activa = id;
+			Object.keys( marcadores ).forEach( function ( k ) {
+				var el = marcadores[ k ].getElement();
+				if ( el ) {
+					el.classList.toggle( 'is-activo', Number( k ) === id );
+				}
+			} );
+			if ( ! nodoLista ) {
+				return;
+			}
+			// Si la ubicación está en otra página de la lista, ir a esa página.
+			if ( cfg.porPagina > 0 ) {
+				var indice = estado.visibles.findIndex( function ( u ) {
+					return u.id === id;
+				} );
+				var pagina = indice === -1 ? estado.pagina : Math.floor( indice / cfg.porPagina ) + 1;
+				if ( pagina !== estado.pagina ) {
+					estado.pagina = pagina;
+					pintarLista();
+				}
+			}
+			nodoLista.querySelectorAll( '.swmu__item' ).forEach( function ( li ) {
+				var es = Number( li.dataset.id ) === id;
+				li.classList.toggle( 'is-activo', es );
+				li.setAttribute( 'aria-current', es ? 'true' : 'false' );
+				if ( es && desdeMapa ) {
+					llevarALaVista( li );
+				}
+			} );
+		}
+
+		// Desplaza solo la lista, nunca la página.
+		function llevarALaVista( li ) {
+			var arriba = li.offsetTop - nodoLista.offsetTop;
+			var abajo = arriba + li.offsetHeight;
+			if ( arriba < nodoLista.scrollTop ) {
+				nodoLista.scrollTop = arriba;
+			} else if ( abajo > nodoLista.scrollTop + nodoLista.clientHeight ) {
+				nodoLista.scrollTop = abajo - nodoLista.clientHeight;
+			}
+		}
+
+		function pintarLista() {
+			if ( ! nodoLista ) {
+				return;
+			}
+			var total = estado.visibles.length;
+			var porPagina = cfg.porPagina > 0 ? cfg.porPagina : total || 1;
+			var paginas = Math.max( 1, Math.ceil( total / porPagina ) );
+			estado.pagina = Math.min( estado.pagina, paginas );
+			var desde = ( estado.pagina - 1 ) * porPagina;
+			var pedazo = estado.visibles.slice( desde, desde + porPagina );
+
+			if ( nodoResultados ) {
+				nodoResultados.textContent =
+					total === 0
+						? cfg.textos.sinResultado
+						: total === 1
+						? cfg.textos.unResultado
+						: cfg.textos.resultados.replace( '{n}', String( total ) );
+			}
+
+			nodoLista.innerHTML = '';
+			pedazo.forEach( function ( u ) {
+				var li = document.createElement( 'li' );
+				li.className = 'swmu__item' + ( u.id === estado.activa ? ' is-activo' : '' );
+				li.dataset.id = String( u.id );
+				li.tabIndex = 0;
+				li.setAttribute( 'aria-current', u.id === estado.activa ? 'true' : 'false' );
+				li.innerHTML = u.lista; // Viene escapado del servidor.
+				nodoLista.appendChild( li );
+			} );
+
+			pintarPaginas( paginas );
+		}
+
+		function pintarPaginas( paginas ) {
+			if ( ! nodoPaginas ) {
+				return;
+			}
+			nodoPaginas.innerHTML = '';
+			if ( paginas <= 1 ) {
+				nodoPaginas.hidden = true;
+				return;
+			}
+			nodoPaginas.hidden = false;
+
+			var actual = estado.pagina;
+			nodoPaginas.appendChild( botonPagina( actual - 1, '‹', 'Página anterior', actual === 1 ) );
+
+			numerosVisibles( actual, paginas ).forEach( function ( n ) {
+				if ( n === '…' ) {
+					var s = document.createElement( 'span' );
+					s.className = 'swmu__puntos';
+					s.textContent = '…';
+					nodoPaginas.appendChild( s );
+				} else {
+					var b = botonPagina( n, String( n ), 'Página ' + n, false );
+					if ( n === actual ) {
+						b.classList.add( 'is-activo' );
+						b.setAttribute( 'aria-current', 'page' );
+					}
+					nodoPaginas.appendChild( b );
+				}
+			} );
+
+			nodoPaginas.appendChild( botonPagina( actual + 1, '›', 'Página siguiente', actual === paginas ) );
+		}
+
+		function botonPagina( n, texto, etiqueta, apagado ) {
+			var b = document.createElement( 'button' );
+			b.type = 'button';
+			b.className = 'swmu__pagina';
+			b.dataset.pagina = String( n );
+			b.textContent = texto;
+			b.setAttribute( 'aria-label', etiqueta );
+			b.disabled = apagado;
+			return b;
+		}
+	}
+
+	// 1 … 4 5 6 … 12
+	function numerosVisibles( actual, total ) {
+		if ( total <= 7 ) {
+			return Array.from( { length: total }, function ( _, i ) {
+				return i + 1;
+			} );
+		}
+		var lista = [ 1 ];
+		var desde = Math.max( 2, actual - 1 );
+		var hasta = Math.min( total - 1, actual + 1 );
+		if ( desde > 2 ) {
+			lista.push( '…' );
+		}
+		for ( var i = desde; i <= hasta; i++ ) {
+			lista.push( i );
+		}
+		if ( hasta < total - 1 ) {
+			lista.push( '…' );
+		}
+		lista.push( total );
+		return lista;
+	}
+
+	function crearIcono( pin ) {
+		var alto = pin.tamano;
+		var ancho = Math.round( alto * ANCHO_PIN );
+		var centro = pin.icono
+			? '<img class="swmu-pin__icono" src="' + pin.icono.replace( /["<>]/g, encodeURIComponent ) + '" alt="">'
+			: '<span class="swmu-pin__circulo"></span>';
+
+		return L.divIcon( {
+			className: 'swmu-pin',
+			html:
+				'<svg class="swmu-pin__forma" viewBox="0 0 32 44" aria-hidden="true" focusable="false">' +
+				'<path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 43 16 43s15-16 15-27.2C31 7.6 24.3 1 16 1z"/></svg>' +
+				centro,
+			iconSize: [ ancho, alto ],
+			iconAnchor: [ ancho / 2, alto ],
+			popupAnchor: [ 0, -alto + 4 ],
+		} );
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', function () {
+			iniciarTodos();
+		} );
+	} else {
+		iniciarTodos();
+	}
+
+	// Editor de Elementor: el widget se vuelve a pintar sin recargar la página.
+	function engancharElementor() {
+		if ( ! window.elementorFrontend || ! window.elementorFrontend.hooks ) {
+			return false;
+		}
+		window.elementorFrontend.hooks.addAction( 'frontend/element_ready/global', function ( $elemento ) {
+			var nodo = $elemento && $elemento[ 0 ] ? $elemento[ 0 ] : null;
+			if ( nodo ) {
+				iniciarTodos( nodo );
+			}
+		} );
+		return true;
+	}
+	if ( ! engancharElementor() ) {
+		window.addEventListener( 'elementor/frontend/init', engancharElementor );
+	}
+} )();
