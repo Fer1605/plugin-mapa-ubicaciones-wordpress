@@ -291,9 +291,19 @@
 			var abrir = function () {
 				if ( agrupar ) {
 					// Con burbujas: el pin tiene que haber salido de su burbuja.
-					capa.zoomToShowLayer( m, function () {
-						m.openPopup();
-					} );
+					var sacar = function () {
+						capa.zoomToShowLayer( m, function () {
+							m.openPopup();
+						} );
+					};
+					// Al terminar el vuelo las burbujas siguen animando su cambio de
+					// zoom (~300 ms). Si se pide acercar en ese momento, los pines
+					// se pierden y la ventanita no abre: esperar a que terminen.
+					if ( capa._inZoomAnimation ) {
+						capa.once( 'animationend', sacar );
+					} else {
+						sacar();
+					}
 				} else {
 					m.openPopup();
 				}
