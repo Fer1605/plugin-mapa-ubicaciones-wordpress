@@ -43,6 +43,9 @@ final class MDU_Admin_Ubicacion {
 	public static function cajas(): void {
 		add_meta_box( 'mdu_coordenadas', 'Ubicación en el mapa', [ self::class, 'caja_coordenadas' ], null, 'normal', 'high' );
 		add_meta_box( 'mdu_datos', 'Datos que se muestran', [ self::class, 'caja_datos' ], null, 'normal', 'default' );
+		if ( MDU_Plantilla::hay_mapas_plantilla() ) {
+			add_meta_box( 'mdu_ficha_plantilla', 'Ficha en los mapas migrados', [ MDU_Plantilla::class, 'caja_ficha' ], null, 'normal', 'default' );
+		}
 	}
 
 	public static function recursos( string $pantalla ): void {
@@ -123,6 +126,8 @@ final class MDU_Admin_Ubicacion {
 			update_post_meta( $post_id, MDU_Ajustes::META_LAT, $lat );
 			update_post_meta( $post_id, MDU_Ajustes::META_LNG, $lng );
 		}
+
+		MDU_Plantilla::guardar_ficha( $post_id, $lat, $lng );
 
 		foreach ( MDU_Ajustes::campos_ubicacion() as $clave => $campo ) {
 			$nombre = 'mdu_' . $clave;

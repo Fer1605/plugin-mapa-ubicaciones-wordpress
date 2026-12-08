@@ -58,7 +58,9 @@
 		} ).addTo( mapa );
 
 		var icono = crearIcono( cfg.pin );
-		var capa = L.featureGroup().addTo( mapa );
+		// Con «Agrupar los pines cercanos», los que quedan juntos van en una burbuja.
+		var agrupar = !! cfg.agrupar && typeof L.markerClusterGroup === 'function';
+		var capa = ( agrupar ? L.markerClusterGroup() : L.featureGroup() ).addTo( mapa );
 		var marcadores = {};
 
 		cfg.ubicaciones.forEach( function ( u ) {
@@ -175,6 +177,13 @@
 			} ).observe( nodoMapa );
 		}
 
+		// Para el código propio de un sitio: el mapa de Leaflet queda a mano en
+		// la caja y se avisa cuando está listo (también a quien llegue tarde).
+		caja.mduMapa = mapa;
+		caja.mduConfig = { zoomSeleccion: cfg.zoomSeleccion };
+		caja.mduIrA = irA;
+		caja.dispatchEvent( new CustomEvent( 'mdu:listo', { bubbles: true, detail: { mapa: mapa, zoomSeleccion: cfg.zoomSeleccion } } ) );
+
 		/* ---------------------------------------------------------------- */
 
 		var esperaPrimera; // Sin "= null": se declara antes de la primera llamada.
@@ -193,8 +202,8 @@
 			encuadrar( porUsuario );
 			pintarLista();
 
-			// La primera ubicación siempre empieza con su ventanita abierta.
-			if ( estado.visibles.length ) {
+			// La primera ubicación empieza con su ventanita abierta (si así está en el mapa).
+			if ( estado.visibles.length && cfg.abrirPrimera !== false ) {
 				var primera = estado.visibles[ 0 ];
 				// Se espera a que termine el encuadre para que la ventanita no lo mueva a medias.
 				// Si se cambia el filtro antes, la espera anterior se cancela.
@@ -202,7 +211,7 @@
 				esperaPrimera = setTimeout( function () {
 					abrirSinMover( marcadores[ primera.id ], cfg.vista === 'manual' && ! porUsuario );
 				}, porUsuario ? 350 : 0 );
-			} else {
+			} else if ( ! estado.visibles.length ) {
 				estado.activa = null;
 			}
 		}
@@ -210,6 +219,10 @@
 		// Con «Centro y zoom fijos» la ventanita inicial no debe correr el mapa.
 		function abrirSinMover( m, quieto ) {
 			var popup = m.getPopup();
+			// Si el pin está dentro de una burbuja, no se abre: abrirlo obligaría a acercar el mapa.
+			if ( agrupar && ! m._icon ) {
+				return;
+			}
 			if ( quieto && popup ) {
 				popup.options.autoPan = false;
 				m.openPopup();
@@ -244,16 +257,54 @@
 			} );
 		}
 
+		// Lleva el mapa a un punto sin saltos: si está cerca y al mismo zoom se
+		// desliza; si no, vuela (se aleja, viaja y se acerca). Avisa al terminar.
+		var alTerminar; // Sin "= null": irA se puede llamar antes de esta línea.
+		function irA( destino, zoom, listo ) {
+			if ( alTerminar ) {
+				mapa.off( 'moveend', alTerminar );
+				alTerminar = null;
+			}
+			var centro = mapa.getCenter();
+			if ( mapa.getZoom() === zoom && mapa.latLngToContainerPoint( destino ).distanceTo( mapa.latLngToContainerPoint( centro ) ) < 2 ) {
+				listo();
+				return;
+			}
+			alTerminar = function () {
+				alTerminar = null;
+				listo();
+			};
+			mapa.once( 'moveend', alTerminar );
+			if ( mapa.getZoom() === zoom && mapa.getBounds().pad( 0.5 ).contains( destino ) ) {
+				mapa.panTo( destino, { animate: true, duration: 0.6 } );
+			} else {
+				mapa.flyTo( destino, zoom, { duration: 1.2 } );
+			}
+		}
+
 		function mostrar( id, mover ) {
 			var m = marcadores[ id ];
 			if ( ! m ) {
 				return;
 			}
 			estado.desdeLista = ! m.isPopupOpen();
-			if ( mover ) {
-				mapa.setView( m.getLatLng(), Math.max( mapa.getZoom(), cfg.zoomSeleccion ), { animate: true } );
+			var abrir = function () {
+				if ( agrupar ) {
+					// Con burbujas: el pin tiene que haber salido de su burbuja.
+					capa.zoomToShowLayer( m, function () {
+						m.openPopup();
+					} );
+				} else {
+					m.openPopup();
+				}
+			};
+			if ( ! mover ) {
+				abrir();
+				return;
 			}
-			m.openPopup();
+			// La ventanita anterior se cierra para que no empuje el mapa mientras viaja.
+			mapa.closePopup();
+			irA( m.getLatLng(), Math.max( mapa.getZoom(), cfg.zoomSeleccion ), abrir );
 		}
 
 		function marcarActiva( id, desdeMapa ) {

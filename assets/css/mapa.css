@@ -431,6 +431,12 @@
 	filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.35));
 }
 
+/* «Orilla oscura alrededor del pin» apagada. */
+.mdu--pin-sin-borde .mdu-pin__forma,
+.mdu--pin-sin-borde .mdu-pin.is-activo .mdu-pin__forma {
+	stroke: none;
+}
+
 /* ---------- Aviso para editores ---------- */
 
 .mdu-aviso {

@@ -11,6 +11,9 @@ Hecho para reemplazar a LocateAndFilter, que fue cerrado en WordPress.org el
 - **Sin endpoints públicos**: no abre ninguna ruta AJAX ni REST. Los datos van
   dentro de la página.
 - Leaflet viene **dentro del plugin** (1.9.4), no de un CDN.
+- Los mapas que se pasan desde LocateAndFilter quedan **idénticos** (mismo
+  HTML, mismas clases, mismo comportamiento) sin depender de LocateAndFilter:
+  ver «Modo plantilla».
 
 ## Cómo se usa
 
@@ -24,8 +27,8 @@ Hecho para reemplazar a LocateAndFilter, que fue cerrado en WordPress.org el
    `[mapa_ubicaciones id="12"]`) y se pega en un widget **Shortcode** de Elementor.
 
 El orden de la lista sale del campo **Orden** de cada ubicación (el número más
-bajo va primero). **La primera ubicación de la lista siempre aparece con su
-ventanita abierta.**
+bajo va primero). Por defecto, la primera ubicación de la lista aparece con su
+ventanita abierta (se apaga en la pestaña «Ventanita»).
 
 ## Ajustes de cada mapa
 
@@ -33,9 +36,9 @@ ventanita abierta.**
 |---|---|
 | Mapa | Alto en computadora y en teléfono · ver todas las ubicaciones o centro y zoom fijos · zoom al elegir una ubicación · zoom mínimo y máximo · zoom con la rueda del ratón |
 | Ubicaciones y filtros | Qué categorías entran (por ejemplo, un mapa por marca) · orden manual o alfabético · filtro por **categoría** y filtro por **tipo**, cada uno como lista desplegable o como botones, con su título |
-| Lista | A la izquierda, a la derecha o sin lista · ancho · ubicaciones por página · textos de resultados · mostrar en el mapa al hacer clic o al pasar el ratón · qué datos se ven · **botones de Waze y Google Maps, cada uno se enciende o se apaga** |
-| Ventanita del pin | Abrir **al hacer clic o al pasar el ratón** · qué datos se ven · **botones de Waze y Google Maps, cada uno se enciende o se apaga** · texto de cada botón · **ícono de cada botón** (trae los de Waze y Google Maps por defecto; se pueden cambiar por otros de la biblioteca de medios) |
-| Pin | **Color del pin** · tamaño · **ícono dentro del pin** (SVG o PNG de la biblioteca de medios) · si no lleva ícono, un **círculo relleno con su propio color** |
+| Lista | A la izquierda, a la derecha o sin lista · ancho · ubicaciones por página · mostrar u ocultar cuántas ubicaciones hay y sus textos · mostrar en el mapa al hacer clic o al pasar el ratón · qué datos se ven · **botones de Waze y Google Maps, cada uno se enciende o se apaga** |
+| Ventanita del pin | Abrir **al hacer clic o al pasar el ratón** · que la primera ubicación empiece abierta o no · qué datos se ven · **botones de Waze y Google Maps, cada uno se enciende o se apaga** · texto de cada botón · **ícono de cada botón** (trae los de Waze y Google Maps por defecto; se pueden cambiar por otros de la biblioteca de medios) |
+| Pin | **Color del pin** · tamaño · **ícono dentro del pin** (SVG o PNG de la biblioteca de medios) · si no lleva ícono, un **círculo relleno con su propio color** · orilla oscura alrededor del pin (se puede quitar) · **agrupar los pines cercanos** en una burbuja con el número (al hacer clic se acerca) |
 | Colores y letra | Color principal · títulos · texto · fondo de la lista · fondo de la ubicación seleccionada · bordes · redondeo de esquinas · tamaño de letra (la fuente es la del sitio) |
 
 Los valores por defecto son los que más se repetían en los mapas que ya
@@ -47,6 +50,11 @@ departamento), la lista desplegable las agrupa, y al elegir el departamento
 entran todos sus municipios.
 
 En teléfono todo va uno debajo del otro: filtros, mapa y lista.
+
+Al elegir una ubicación, el mapa no salta: si está cerca y al mismo zoom se
+desliza; si está lejos, vuela (se aleja, viaja y se acerca en 1,2 s) y la
+ventanita se abre al llegar. El código de un sitio puede usar ese mismo
+movimiento con `caja.mduIrA(punto, zoom, alTerminar)`.
 
 ## Pasar las ubicaciones desde LocateAndFilter
 
@@ -60,19 +68,146 @@ wp mapa-ubicaciones importar-laf
 - `--prueba` solo dice cuántas ubicaciones crearía, sin crear nada.
 - Copia nombre, latitud, longitud, orden, imagen destacada, categorías (con su
   jerarquía) y tipos. De los campos extra copia los que reconoce por su nombre:
-  dirección, teléfono, horario, correo, sitio web e Instagram. El contenido de
-  cada punto pasa a «Texto adicional».
+  dirección, teléfono, horario, correo, sitio web e Instagram.
+- El contenido de cada punto se **reparte en los campos de siempre**: el
+  enlace `mailto:` o el correo suelto va a «Correo»; el enlace `tel:` o lo que
+  sigue a «Tel:» va a «Teléfono»; lo que sigue a «Horario:» va a «Horario»; un
+  nombre en negrita al inicio va a «Texto adicional»; el resto del texto va a
+  «Dirección». Un salto de línea suelto se vuelve espacio (LocateAndFilter lo
+  pintaba así); la línea en blanco separa renglones. El contenido original
+  queda guardado tal cual para el modo plantilla.
+- LocateAndFilter ordenaba la lista por fecha, del más nuevo al más viejo; el
+  importador pone ese puesto en el campo **Orden**, para que el diseño propio
+  del plugin salga en el mismo orden.
 - Los enlaces viejos de Waze y Maps **no** se copian: los botones se arman
   solos con la latitud y la longitud.
 - **No borra ni cambia nada de LocateAndFilter**, y se puede correr dos veces
   sin duplicar.
 
-Después: crear el mapa, comparar que se vea bien y, entonces, desactivar
-LocateAndFilter.
+- Desde la 1.1 también pasa **los mapas** (ver «Modo plantilla»): cada mapa
+  de LocateAndFilter se vuelve un mapa de este plugin con la misma plantilla,
+  los mismos ajustes y los mismos números de HTML. Los puntos guardan su fecha
+  original (de ahí sale el orden de la lista), su id viejo y su pin.
+- Los mapas de otra fuente que no sean ubicaciones (por ejemplo, entradas o un
+  tipo propio del sitio) se saltan con un aviso: hay que verlos a mano.
+
+Para puntos importados con una versión anterior, que tienen todo en «Texto
+adicional»:
+
+```bash
+wp mapa-ubicaciones separar-campos --prueba
+wp mapa-ubicaciones separar-campos
+```
+
+Solo toca los puntos cuyo «Texto adicional» sigue igual a lo importado; si
+alguien ya lo editó, no lo cambia.
+
+Después: comparar que se vea y funcione igual y, entonces, desactivar
+LocateAndFilter. Los shortcodes viejos (`[LocateAndFilter map_id="…"]`,
+`[LocateAndFilter_map …]`, `[LocateAndFilter_navlist …]`,
+`[LocateAndFilter_filters …]`) siguen funcionando: con LocateAndFilter
+desactivado, los responde este plugin con el mapa migrado.
+
+## Modo plantilla (mapas migrados)
+
+Para que el cambio de plugin no se note, un mapa migrado no usa el diseño
+propio del plugin sino el que tenía:
+
+- **El mismo HTML y las mismas clases**: `#map-container-ID`,
+  `.map-nav-item`, `.map-nav-lists`, `.map-nav-results-found`,
+  `.tui-pagination`, `.LA_filters`, `li.filter-…`, la clase `focus` del
+  renglón elegido. El CSS propio de cada sitio (Elementor, tema hijo) sigue
+  pegando sin tocarlo.
+- **La misma plantilla de bloque, de renglón y de ventanita**, con los mismos
+  campos `|campo|`. El renglón y la ventanita pasan por la misma lista de
+  etiquetas permitidas que usaba LocateAndFilter; el bloque, por la de una
+  entrada más formularios, SVG y `<style>`. Si al importar la limpieza quita
+  algo (por ejemplo `data-search`, que LocateAndFilter también quitaba) o la
+  plantilla usa `|post_link|` (las ubicaciones no tienen página), el
+  importador lo avisa.
+- **El mismo comportamiento**: abrir la ventanita al pasar el ratón o al hacer
+  clic en el renglón, acercar el grupo de pines, mover el mapa el 65 % del alto
+  de la ventanita, rehacer la lista al mover o acercar el mapa, filtros con su
+  espera de 400 ms, paginación.
+- **Los mismos pines**: los 11 básicos (imagen) y los de color con icono
+  (`ion-…`). Los iconos usan Ionicons 2.0.1 de `code.ionicframework.com`, el
+  mismo origen que usaba LocateAndFilter, y solo se cargan en los mapas que
+  tienen esos pines.
+- Los datos van en un `<script>` justo antes del bloque, donde los ponía
+  LocateAndFilter (cambia los márgenes si el bloque dejara de ser el primer
+  hijo).
+
+**Qué se edita y dónde:**
+- Lo que muestran la lista y la ventanita de un mapa migrado se edita en cada
+  ubicación, en la caja **«Ficha en los mapas migrados»**: el texto
+  (`|content|`) y un campo por cada `|marcador|` que usan las plantillas
+  (calle, ciudad, teléfono…). El nombre, las coordenadas, la imagen y las
+  categorías salen de los campos de siempre. Una ubicación nueva se agrega
+  igual y entra en el mapa.
+- Los campos de «Datos que se muestran» (teléfono, horario…) son los del
+  diseño propio del plugin; **no** salen en un mapa migrado.
+- Las plantillas y los ajustes del mapa migrado no tienen pantalla todavía:
+  se traen con el importador. Para cambiarlos, por WP-CLI (`wp post meta`
+  sobre `_mdu_plantilla`), con cuidado.
+
+**Diferencias con el resto del plugin, a propósito:**
+- La atribución de OpenStreetMap se esconde si así estaba el mapa en
+  LocateAndFilter. La licencia de OpenStreetMap pide mostrarla; si se quiere
+  cumplir, se enciende en el ajuste `atribucion` del mapa.
+- Ionicons viene de un CDN (`code.ionicframework.com`) sin SRI; si ese sitio
+  cae, los pines de color salen sin símbolo. Solo afecta a mapas con esos pines.
+
+Se comprobó en local, con el mapa de Sidasa, contra LocateAndFilter 1.7.1:
+mismas posiciones y medidas de los 62 elementos del bloque a 1280 y a 606 px,
+misma ventanita, mismo desplazamiento del mapa, mismo resultado del buscador
+propio del sitio y mismo comportamiento al acercar, al hacer clic en un pin y
+en un grupo. El 8 de diciembre se migró Sidasa en su sitio real con el mismo
+resultado, incluido el HTML de la lista (las coordenadas van con todos sus
+decimales y las plantillas del renglón y la ventanita se aplanan como lo hacía
+LocateAndFilter).
+
+## Pasar un mapa migrado al diseño propio del plugin
+
+Es lo que se prefiere: así casi todo se cambia desde el panel y no con código.
+Se hizo con Sidasa el 8 de diciembre de 2026.
+
+1. `wp mapa-ubicaciones separar-campos` si los puntos tienen todo en «Texto
+   adicional».
+2. Apagar el modo plantilla del mapa: `activo` en `false` dentro de
+   `_mdu_plantilla` (guardar antes una copia de ese meta). Los shortcodes
+   viejos siguen funcionando y ya pintan el diseño propio.
+3. Llenar en el panel del mapa todo lo que se pueda: alto, ancho de la lista,
+   centro y zoom, zoom al elegir, eventos, datos que se ven, botones, color y
+   tamaño del pin, agrupar, colores, redondeo y letra.
+4. Dejar en el código del sitio solo lo que el panel no hace (fuente, espacios
+   finos, etiquetas como «Tel:», un buscador propio…), con selectores que
+   empiecen por `.mdu ` para ganarle al CSS del plugin, que se carga después.
+
+## Para el código propio de un sitio
+
+Cuando el mapa termina de armarse, la caja `.mdu` lanza el evento
+`mdu:listo` (sube por el documento) y guarda el mapa de Leaflet en
+`caja.mduMapa` (además, `caja.mduConfig.zoomSeleccion` y `caja.mduIrA`). Con eso un sitio puede engancharse sin trucos:
+
+```js
+document.addEventListener('mdu:listo', function (e) {
+    var mapa = e.detail.mapa; // o e.target.mduMapa
+});
+```
+
+Clases útiles: `.mdu__lateral` (columna de la lista), `.mdu__item`
+(`.is-activo` la abierta), `.mdu-ficha__titulo`, `.mdu-dato--direccion`,
+`--telefono`, `--correo`, `--horario`, `--web`, `--instagram`, `--texto`,
+`.mdu-ficha--lista` / `.mdu-ficha--popup`, `.mdu-popup` (ventanita),
+`.mdu-pin` y `.marker-cluster` (burbuja de agrupar).
 
 ## Seguridad
 
 - Ninguna ruta pública: sin `wp_ajax_nopriv`, sin REST.
+- Sin avisos a terceros: TOAST UI Pagination trae por defecto un aviso a
+  Google Analytics; está apagado (`usageStatistics: false`). Las únicas
+  peticiones externas son los mosaicos de OpenStreetMap y, en mapas con pines
+  de icono, Ionicons.
 - Todo lo que se imprime pasa por `esc_html`, `esc_attr`, `esc_url` o
   `wp_kses`. El HTML de cada ubicación se arma en el servidor; el navegador
   solo lo coloca.
@@ -109,9 +244,17 @@ includes/class-mdu-admin-*.php    Pantallas del admin
 includes/class-mdu-datos.php      Arma la ventanita, la lista y los filtros
 includes/class-mdu-shortcode.php  [mapa_ubicaciones id="…"]
 includes/class-mdu-cli.php        wp mapa-ubicaciones importar-laf
+includes/class-mdu-plantilla.php  Modo plantilla (mapas migrados)
+includes/bloques/basic-*.html     Plantillas de bloque por defecto
+assets/js/mapa-plantilla.js       El mapa del modo plantilla
+assets/plantilla/                 CSS, pines y cargador del modo plantilla
 assets/                            JS, CSS, íconos y Leaflet
 ```
 
 ## Licencia
 
 GPL-2.0-or-later. Leaflet: BSD-2-Clause (ver `assets/vendor/leaflet/LICENSE`).
+Leaflet.markercluster 1.4.1 y Leaflet.awesome-markers 2.0.1: MIT (ver su
+`LICENSE`). TOAST UI Pagination 3.4.0: MIT (en la cabecera del archivo). El
+CSS de `assets/plantilla/` y las plantillas de `includes/bloques/` vienen de
+LocateAndFilter, que es GPL-2.0-or-later.

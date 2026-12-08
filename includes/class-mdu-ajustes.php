@@ -88,6 +88,7 @@ final class MDU_Ajustes {
 			'lista_posicion'          => [ 'tipo' => 'opcion', 'defecto' => 'izquierda', 'opciones' => [ 'izquierda', 'derecha', 'ninguna' ] ],
 			'lista_ancho'             => [ 'tipo' => 'int', 'defecto' => 33, 'min' => 20, 'max' => 60 ],
 			'por_pagina'              => [ 'tipo' => 'int', 'defecto' => 10, 'min' => 0, 'max' => 500 ],
+			'mostrar_resultados'      => [ 'tipo' => 'bool', 'defecto' => true ],
 			'texto_resultados'        => [ 'tipo' => 'texto', 'defecto' => '{n} ubicaciones encontradas' ],
 			'texto_un_resultado'      => [ 'tipo' => 'texto', 'defecto' => '1 ubicación encontrada' ],
 			'texto_sin_resultados'    => [ 'tipo' => 'texto', 'defecto' => 'No hay ubicaciones con este filtro.' ],
@@ -98,6 +99,7 @@ final class MDU_Ajustes {
 
 			// Ventanita del pin.
 			'evento_pin'              => [ 'tipo' => 'opcion', 'defecto' => 'clic', 'opciones' => [ 'clic', 'hover' ] ],
+			'abrir_primera'           => [ 'tipo' => 'bool', 'defecto' => true ],
 			'popup_campos'            => [ 'tipo' => 'conjunto', 'defecto' => [ 'direccion', 'telefono', 'horario', 'correo', 'web', 'instagram', 'texto' ], 'opciones' => $campos ],
 			'boton_waze_popup'        => [ 'tipo' => 'bool', 'defecto' => true ],
 			'boton_maps_popup'        => [ 'tipo' => 'bool', 'defecto' => true ],
@@ -111,6 +113,8 @@ final class MDU_Ajustes {
 			'pin_tamano'              => [ 'tipo' => 'int', 'defecto' => 40, 'min' => 24, 'max' => 80 ],
 			'pin_icono'               => [ 'tipo' => 'adjunto', 'defecto' => 0 ],
 			'pin_circulo_color'       => [ 'tipo' => 'color', 'defecto' => '#ffffff' ],
+			'pin_borde'               => [ 'tipo' => 'bool', 'defecto' => true ],
+			'agrupar'                 => [ 'tipo' => 'bool', 'defecto' => false ],
 
 			// Estilo.
 			'color_principal'         => [ 'tipo' => 'color', 'defecto' => '#2d5be3' ],

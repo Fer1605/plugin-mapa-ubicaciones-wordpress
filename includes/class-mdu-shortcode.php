@@ -19,6 +19,65 @@ final class MDU_Shortcode {
 	public static function iniciar(): void {
 		add_shortcode( 'mapa_ubicaciones', [ self::class, 'pintar' ] );
 		add_action( 'wp_enqueue_scripts', [ self::class, 'registrar_recursos' ] );
+		// Tarde, para saber si el plugin anterior sigue activo.
+		add_action( 'init', [ self::class, 'registrar_alias' ], 99 );
+	}
+
+	/**
+	 * Los shortcodes con los que se insertaban los mapas migrados, para no
+	 * tener que tocar páginas ni temas que los llaman con do_shortcode.
+	 * Solo se registran cuando nadie más los responde.
+	 */
+	public static function registrar_alias(): void {
+		$alias = [
+			'LocateAndFilter'         => 'pintar',
+			'LocateAndFilter_map'     => 'pintar_mapa',
+			'LocateAndFilter_navlist' => 'pintar_lista',
+			'LocateAndFilter_filters' => 'pintar_filtros',
+		];
+		foreach ( $alias as $codigo => $parte ) {
+			if ( shortcode_exists( $codigo ) ) {
+				continue;
+			}
+			add_shortcode(
+				$codigo,
+				static function ( $atts ) use ( $parte ): string {
+					$atts    = is_array( $atts ) ? $atts : [];
+					$mapa_id = self::mapa_migrado( absint( $atts['map_id'] ?? 0 ) );
+					if ( ! $mapa_id ) {
+						return '';
+					}
+					if ( 'pintar' === $parte ) {
+						return self::pintar( [ 'id' => $mapa_id ] );
+					}
+					return MDU_Plantilla::activo( $mapa_id ) ? MDU_Plantilla::$parte( $mapa_id ) : '';
+				}
+			);
+		}
+	}
+
+	/** El mapa nuestro que salió del mapa viejo con ese ID. */
+	private static function mapa_migrado( int $viejo_id ): int {
+		static $vistos = [];
+		if ( ! $viejo_id ) {
+			return 0;
+		}
+		if ( isset( $vistos[ $viejo_id ] ) ) {
+			return $vistos[ $viejo_id ];
+		}
+		$ids = get_posts(
+			[
+				'post_type'    => MDU_Tipos::MAPA,
+				'post_status'  => 'publish',
+				'has_password' => false, // un mapa con contraseña no se muestra, tampoco por partes
+				'meta_key'    => '_mdu_laf_mapa_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'  => $viejo_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'fields'      => 'ids',
+				'numberposts' => 1,
+			]
+		);
+		$vistos[ $viejo_id ] = $ids ? (int) $ids[0] : 0;
+		return $vistos[ $viejo_id ];
 	}
 
 	public static function registrar_recursos(): void {
@@ -26,6 +85,9 @@ final class MDU_Shortcode {
 		wp_register_script( 'mdu-leaflet', MDU_URL . 'assets/vendor/leaflet/leaflet.js', [], '1.9.4', true );
 		wp_register_style( 'mdu-mapa', MDU_URL . 'assets/css/mapa.css', [ 'mdu-leaflet' ], MDU_VERSION );
 		wp_register_script( 'mdu-mapa', MDU_URL . 'assets/js/mapa.js', [ 'mdu-leaflet' ], MDU_VERSION, true );
+		wp_register_style( 'mdu-grupos-def', MDU_URL . 'assets/vendor/markercluster/MarkerCluster.Default.css', [ 'mdu-leaflet' ], '1.4.1' );
+		wp_register_style( 'mdu-grupos', MDU_URL . 'assets/vendor/markercluster/MarkerCluster.css', [ 'mdu-grupos-def' ], '1.4.1' );
+		wp_register_script( 'mdu-grupos', MDU_URL . 'assets/vendor/markercluster/leaflet.markercluster.js', [ 'mdu-leaflet' ], '1.4.1', true );
 	}
 
 	/**
@@ -41,14 +103,23 @@ final class MDU_Shortcode {
 				: '';
 		}
 
+		if ( MDU_Plantilla::activo( $mapa_id ) ) {
+			return MDU_Plantilla::pintar( $mapa_id );
+		}
+
 		// Por si el tema no llamó a wp_enqueue_scripts antes (constructores que pintan tarde).
 		if ( ! wp_script_is( 'mdu-mapa', 'registered' ) ) {
 			self::registrar_recursos();
 		}
+		$a = MDU_Ajustes::del_mapa( $mapa_id );
+		if ( $a['agrupar'] ) {
+			// Antes que el mapa, para que L.markerClusterGroup ya exista.
+			wp_enqueue_style( 'mdu-grupos' );
+			wp_enqueue_script( 'mdu-grupos' );
+		}
 		wp_enqueue_style( 'mdu-mapa' );
 		wp_enqueue_script( 'mdu-mapa' );
 
-		$a       = MDU_Ajustes::del_mapa( $mapa_id );
 		$datos   = MDU_Datos::para_js( MDU_Datos::ubicaciones( $a ), $a );
 		$html_id = 'mdu-' . $mapa_id . '-' . ( ++self::$instancia );
 
@@ -77,6 +148,8 @@ final class MDU_Shortcode {
 			'eventoPin'     => $a['evento_pin'],
 			'porPagina'     => (int) $a['por_pagina'],
 			'hayLista'      => 'ninguna' !== $a['lista_posicion'],
+			'agrupar'       => (bool) $a['agrupar'],
+			'abrirPrimera'  => (bool) $a['abrir_primera'],
 			'textos'        => [
 				'resultados'   => (string) $a['texto_resultados'],
 				'unResultado'  => (string) $a['texto_un_resultado'],
@@ -107,12 +180,15 @@ final class MDU_Shortcode {
 		);
 
 		$clases = 'mdu mdu--lista-' . $a['lista_posicion'];
+		if ( ! $a['pin_borde'] ) {
+			$clases .= ' mdu--pin-sin-borde';
+		}
 
 		$lista = '';
 		if ( 'ninguna' !== $a['lista_posicion'] ) {
 			$lista = '<div class="mdu__lateral">'
 				. $filtros
-				. '<p class="mdu__resultados" aria-live="polite"></p>'
+				. ( $a['mostrar_resultados'] ? '<p class="mdu__resultados" aria-live="polite"></p>' : '' )
 				. '<ul class="mdu__lista"></ul>'
 				. '<nav class="mdu__paginas" aria-label="Páginas de ubicaciones"></nav>'
 				. '</div>';

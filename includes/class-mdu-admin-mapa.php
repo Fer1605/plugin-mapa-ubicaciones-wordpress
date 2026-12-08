@@ -85,6 +85,7 @@ final class MDU_Admin_Mapa {
 					[ 'clave' => 'lista_campos', 'etiqueta' => 'Datos que se ven en la lista', 'control' => 'campos', 'ancho' => 'completo', 'si' => 'lista_posicion!=ninguna' ],
 					[ 'clave' => 'boton_waze_lista', 'etiqueta' => 'Botón de Waze', 'control' => 'casilla', 'si' => 'lista_posicion!=ninguna' ],
 					[ 'clave' => 'boton_maps_lista', 'etiqueta' => 'Botón de Google Maps', 'control' => 'casilla', 'si' => 'lista_posicion!=ninguna' ],
+					[ 'clave' => 'mostrar_resultados', 'etiqueta' => 'Mostrar cuántas ubicaciones hay', 'control' => 'casilla', 'si' => 'lista_posicion!=ninguna', 'ancho' => 'completo' ],
 					[ 'clave' => 'texto_resultados', 'etiqueta' => 'Texto de resultados', 'control' => 'texto', 'ayuda' => '{n} se cambia por el número.', 'si' => 'lista_posicion!=ninguna' ],
 					[ 'clave' => 'texto_un_resultado', 'etiqueta' => 'Texto con un solo resultado', 'control' => 'texto', 'si' => 'lista_posicion!=ninguna' ],
 					[ 'clave' => 'texto_sin_resultados', 'etiqueta' => 'Texto sin resultados', 'control' => 'texto', 'ancho' => 'completo', 'si' => 'lista_posicion!=ninguna' ],
@@ -92,9 +93,10 @@ final class MDU_Admin_Mapa {
 			],
 			'ventanita'   => [
 				'titulo' => 'Ventanita',
-				'intro'  => 'Lo que sale al abrir un pin. La de la primera ubicación siempre empieza abierta.',
+				'intro'  => 'Lo que sale al abrir un pin.',
 				'campos' => [
 					[ 'clave' => 'evento_pin', 'etiqueta' => 'Abrir la ventanita', 'control' => 'select', 'extra' => $eventos ],
+					[ 'clave' => 'abrir_primera', 'etiqueta' => 'La primera ubicación empieza con su ventanita abierta', 'control' => 'casilla', 'ancho' => 'completo' ],
 					[ 'clave' => 'popup_campos', 'etiqueta' => 'Datos que se ven en la ventanita', 'control' => 'campos', 'ancho' => 'completo' ],
 					[ 'clave' => 'boton_waze_popup', 'etiqueta' => 'Botón de Waze', 'control' => 'casilla' ],
 					[ 'clave' => 'boton_maps_popup', 'etiqueta' => 'Botón de Google Maps', 'control' => 'casilla' ],
@@ -112,6 +114,8 @@ final class MDU_Admin_Mapa {
 					[ 'clave' => 'pin_tamano', 'etiqueta' => 'Tamaño del pin', 'control' => 'numero', 'extra' => 'px' ],
 					[ 'clave' => 'pin_icono', 'etiqueta' => 'Ícono dentro del pin', 'control' => 'imagen', 'ayuda' => 'SVG o PNG cuadrado. Sin ícono, el pin lleva un círculo relleno.' ],
 					[ 'clave' => 'pin_circulo_color', 'etiqueta' => 'Color del círculo', 'control' => 'color', 'ayuda' => 'Se usa cuando el pin no tiene ícono.' ],
+					[ 'clave' => 'pin_borde', 'etiqueta' => 'Orilla oscura alrededor del pin', 'control' => 'casilla', 'ayuda' => 'Apagada, el pin queda solo con su color.', 'ancho' => 'completo' ],
+					[ 'clave' => 'agrupar', 'etiqueta' => 'Agrupar los pines cercanos', 'control' => 'casilla', 'ayuda' => 'Los pines que quedan muy juntos se muestran como una burbuja con el número; al acercar se separan.', 'ancho' => 'completo' ],
 				],
 			],
 			'colores'     => [

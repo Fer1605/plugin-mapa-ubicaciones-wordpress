@@ -198,3 +198,68 @@ Queda resuelto con M1: el Colaborador ya no edita mapas.
 - WordPress 6.4: el sitio de prueba tiene 7.1.5.
 - Dentro de Elementor: el mapa se probó con el shortcode en una página normal.
 - La importación real desde LocateAndFilter en un sitio de cliente: solo se probó en local.
+
+---
+
+# Revisión de la 1.1.0 (modo plantilla) — 8 de diciembre de 2026
+
+Revisión de código con `agentes:qc` (modo plugin) sobre todo lo nuevo de la
+1.1: `class-mdu-plantilla.php`, `mapa-plantilla.js`, los alias de shortcode,
+el importador ampliado y las librerías copiadas. Cada hallazgo se confirmó en
+el WordPress local, sin escribir en la base.
+
+| Criticidad | Hallazgos | Corregidos |
+|---|---|---|
+| Crítico | 0 | — |
+| Alto | 1 | 1 |
+| Medio | 7 | 5, y 2 documentados |
+| Bajo | 8 | 4, y 4 documentados o fieles al original |
+
+**Alto**
+- **H-16. Lo que se editaba en el admin no llegaba al mapa migrado.** La
+  lista y la ventanita leen `_mdu_contenido` y `_mdu_campos`, que solo
+  escribía el importador. ✅ Nueva caja «Ficha en los mapas migrados» en cada
+  ubicación (texto y un campo por marcador de las plantillas); `|lat|` y
+  `|lon|` siguen a las coordenadas.
+
+**Medio**
+- **H-17. Un `<style>` dentro de un atributo saltaba la limpieza del bloque**
+  (`title="<style>…" onmouseover=…`). Solo podía escribirlo un Administrador.
+  ✅ Tras `wp_kses`, un `<style>` que quedó dentro de un atributo se tira
+  (se revisa con `WP_HTML_Tag_Processor`).
+- **H-18. TOAST UI Pagination avisaba a Google Analytics** con el dominio del
+  sitio. ✅ `usageStatistics: false`.
+- **H-19. Los datos salían una sola vez por petición**: si un render previo se
+  descartaba, el mapa real quedaba vacío. ✅ Salen en cada render y el JS
+  arranca cada mapa una sola vez.
+- **H-20. Reimportar en un sitio que ya importó con la 1.0** no repone fecha
+  ni extracto. 📝 Ningún sitio importó con la 1.0; queda documentado.
+- **H-21. `|post_link|` daría 404** (las ubicaciones no tienen página).
+  ✅ El importador lo avisa.
+- **H-22. La limpieza quitaba etiquetas o atributos sin avisar.** ✅ El
+  importador dice qué se quita en cada plantilla.
+- **H-23. Atribución de OpenStreetMap oculta.** 📝 Es como estaba cada mapa
+  en LocateAndFilter (requisito: idéntico). Documentado en el README, con el
+  ajuste para encenderla.
+
+**Bajo**
+- H-24. Avisos «Array to string conversion» con datos raros. ✅ Lectura segura.
+- H-25. Pin guardado sin `wp_slash`. ✅ Corregido. El resto (zoom 0 → 1,
+  medidas sin unidad) es lo mismo que hacía LocateAndFilter.
+- H-26. Se calculaban siempre miniaturas, autor y contenido. ✅ Solo si la
+  plantilla los usa.
+- H-27. Ionicons del CDN sin SRI. 📝 Documentado; mismo origen que usaba
+  LocateAndFilter.
+- H-28. Marcadores con HTML dentro de atributos. 📝 Fragilidad, sin XSS.
+- H-29. La paginación vuelve a la página 1. 📝 Igual que LocateAndFilter.
+- H-30. Los alias por partes no revisaban la contraseña del mapa. ✅ Ahora sí,
+  y una consulta por mapa en vez de una por shortcode.
+- H-31. README desactualizado. ✅ Corregido.
+
+**Comprobado y bien:** `php -l` en todo; nada en ejecución depende de
+LocateAndFilter; el JSON del `<script>` usa `JSON_HEX_TAG|AMP|APOS|QUOT`; las
+librerías copiadas no traen `eval`, `fetch` ni PHP; los 9 colores de pin
+coinciden con los originales.
+
+**Sin verificar:** un mapa con muchos puntos (la prueba local tiene 3) y una
+sesión real de Editor.
