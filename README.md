@@ -15,6 +15,22 @@ Hecho para reemplazar a LocateAndFilter, que fue cerrado en WordPress.org el
   HTML, mismas clases, mismo comportamiento) sin depender de LocateAndFilter:
   ver «Modo plantilla».
 
+## Instalar
+
+Desde el último release de GitHub, por WP-CLI:
+
+```bash
+wp plugin install https://github.com/Fer1605/plugin-mapa-ubicaciones-wordpress/releases/latest/download/mapa-ubicaciones.zip --force --activate
+```
+
+O en el admin: Plugins → Añadir nuevo → Subir plugin, con ese mismo zip.
+`--force` reemplaza una versión anterior sin tocar los datos.
+
+Para publicar una versión nueva: subir el número en `mapa-ubicaciones.php`
+(cabecera y `MDU_VERSION`), commit en `main` y
+`git archive --format=zip --prefix=mapa-ubicaciones/ -o mapa-ubicaciones.zip HEAD`
++ `gh release create vX.Y.Z mapa-ubicaciones.zip --target main`.
+
 ## Cómo se usa
 
 1. **Mapa de ubicaciones → Añadir ubicación.** Nombre, latitud y longitud. El
