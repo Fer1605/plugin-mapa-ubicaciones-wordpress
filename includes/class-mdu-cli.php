@@ -126,6 +126,10 @@ final class MDU_CLI {
 					'post_type'   => MDU_Tipos::UBICACION,
 					'post_status' => 'publish',
 					'post_title'    => wp_slash( $titulo ),
+					// Mismo nombre en la dirección y mismo texto: si el sitio enciende
+					// las páginas propias de las ubicaciones, quedan como las de LAF.
+					'post_name'     => (string) get_post_field( 'post_name', $viejo_id ),
+					'post_content'  => wp_slash( (string) get_post_field( 'post_content', $viejo_id ) ),
 					'post_excerpt'  => wp_slash( (string) get_post_field( 'post_excerpt', $viejo_id ) ),
 					// LocateAndFilter ordenaba por fecha, del más nuevo al más viejo, sin
 					// mirar el campo Orden: se pasa ese puesto para que el diseño propio
@@ -669,5 +673,40 @@ final class MDU_CLI {
 			$lista = json_decode( $lista, true );
 		}
 		return is_array( $lista ) ? array_values( array_filter( $lista, 'is_array' ) ) : [];
+	}
+
+	/**
+	 * Enciende o apaga la página propia de cada ubicación (lo mismo que
+	 * «Ubicaciones → Ajustes»).
+	 *
+	 * ## OPTIONS
+	 *
+	 * <estado>
+	 * : si o no.
+	 *
+	 * [--slug=<slug>]
+	 * : Dirección de las páginas (sitio.com/<slug>/<ubicación>/). Respeta mayúsculas.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp mapa-ubicaciones paginas si --slug=sucursales
+	 *     wp mapa-ubicaciones paginas no
+	 *
+	 * @subcommand paginas
+	 *
+	 * @param array<int, string>    $args  Argumentos.
+	 * @param array<string, string> $assoc Opciones.
+	 */
+	public function paginas( array $args, array $assoc ): void {
+		$estado = strtolower( (string) ( $args[0] ?? '' ) );
+		if ( ! in_array( $estado, [ 'si', 'sí', 'no' ], true ) ) {
+			WP_CLI::error( 'Usa «si» o «no».' );
+		}
+		$slug = isset( $assoc['slug'] ) ? (string) $assoc['slug'] : MDU_Tipos::slug_paginas();
+		MDU_Tipos::guardar_paginas( 'no' !== $estado, $slug );
+		// Rehacer ya las direcciones: en WP-CLI no hay «próxima carga» con el tipo nuevo.
+		MDU_Tipos::registrar();
+		MDU_Tipos::rehacer_direcciones();
+		WP_CLI::success( MDU_Tipos::paginas_activas() ? 'Páginas propias encendidas: ' . home_url( '/' . MDU_Tipos::slug_paginas() . '/<ubicación>/' ) : 'Páginas propias apagadas.' );
 	}
 }

@@ -46,6 +46,30 @@ El orden de la lista sale del campo **Orden** de cada ubicación (el número má
 bajo va primero). Por defecto, la primera ubicación de la lista aparece con su
 ventanita abierta (se apaga en la pestaña «Ventanita»).
 
+## Página de cada ubicación (opcional)
+
+Por defecto las ubicaciones solo salen en los mapas: no tienen página propia
+ni aparecen en el sitemap. Si el sitio necesita una página por ubicación (una
+por sucursal, por ejemplo), en **Mapa de ubicaciones → Ajustes** (solo
+Administrador):
+
+- **Cada ubicación tiene su propia página**: la ubicación gana el editor de
+  texto (el contenido de su página) y una dirección
+  `sitio.com/<dirección>/<nombre-de-la-ubicación>/`.
+- **Dirección de las páginas**: la parte del medio (por defecto `ubicacion`).
+  Se respetan las mayúsculas, para conservar direcciones viejas como
+  `/locateanythingMarker/…`. Cambiarla rompe las direcciones anteriores.
+
+Las páginas se diseñan con una plantilla «Entrada individual» de Elementor con
+la condición «Ubicaciones». Para el código del sitio, los datos de la ubicación
+que se está viendo están en sus metadatos: `_mdu_lat`, `_mdu_lng`,
+`_mdu_direccion`, `_mdu_telefono`, etc.
+
+Desde WP-CLI: `wp mapa-ubicaciones paginas si --slug=sucursales` (o `no`).
+`importar-laf` copia el nombre en la dirección y el texto de cada punto, así
+que con la misma dirección las páginas de LocateAndFilter quedan en el mismo
+lugar.
+
 ## Ajustes de cada mapa
 
 | Sección | Qué se puede cambiar |
@@ -262,7 +286,7 @@ includes/class-mdu-ajustes.php    Lista de ajustes, valores por defecto y limpie
 includes/class-mdu-admin-*.php    Pantallas del admin
 includes/class-mdu-datos.php      Arma la ventanita, la lista y los filtros
 includes/class-mdu-shortcode.php  [mapa_ubicaciones id="…"]
-includes/class-mdu-cli.php        wp mapa-ubicaciones importar-laf
+includes/class-mdu-cli.php        wp mapa-ubicaciones importar-laf | separar-campos | paginas
 includes/class-mdu-plantilla.php  Modo plantilla (mapas migrados)
 includes/bloques/basic-*.html     Plantillas de bloque por defecto
 assets/js/mapa-plantilla.js       El mapa del modo plantilla

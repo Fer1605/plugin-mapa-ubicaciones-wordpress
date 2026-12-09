@@ -12,8 +12,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Registra los tipos y taxonomías del plugin.
  *
- * Las ubicaciones no tienen página propia (public = false): solo existen para
- * pintarse en un mapa. Así no aparecen en el sitemap ni en las búsquedas.
+ * Por defecto las ubicaciones no tienen página propia (public = false): solo
+ * existen para pintarse en un mapa, y así no aparecen en el sitemap ni en las
+ * búsquedas. En «Ubicaciones → Ajustes» se puede encender que cada una tenga su
+ * página (sitio.com/<dirección>/<ubicación>/), con su texto en el editor, para
+ * los sitios que ya tenían una página por sucursal.
  */
 final class MDU_Tipos {
 
@@ -25,12 +28,69 @@ final class MDU_Tipos {
 	/** Versión de los permisos: se sube si cambia la lista de abajo. */
 	private const PERMISOS_VERSION = '1';
 
+	/** Opciones de las páginas propias de las ubicaciones. */
+	public const OPCION_PAGINAS = 'mdu_paginas';
+	public const OPCION_SLUG    = 'mdu_paginas_slug';
+	public const SLUG_DEFECTO   = 'ubicacion';
+	/** Si existe, las reglas de las direcciones se rehacen en la próxima carga. */
+	private const OPCION_REESCRIBIR = 'mdu_reescribir';
+
 	/** Roles que manejan ubicaciones y mapas. Autores y colaboradores, no. */
 	private const ROLES = [ 'administrator', 'editor' ];
 
 	public static function iniciar(): void {
 		add_action( 'init', [ self::class, 'registrar' ] );
 		add_action( 'init', [ self::class, 'revisar_permisos' ], 20 );
+		add_action( 'init', [ self::class, 'rehacer_direcciones' ], 99 );
+	}
+
+	/**
+	 * ¿Cada ubicación tiene su propia página?
+	 */
+	public static function paginas_activas(): bool {
+		return '1' === (string) get_option( self::OPCION_PAGINAS, '0' );
+	}
+
+	/**
+	 * Parte de la dirección de las páginas (sitio.com/<esto>/<ubicación>/).
+	 * Se respetan las mayúsculas: hay sitios con direcciones como
+	 * /locateanythingMarker/… que tienen que seguir funcionando igual.
+	 */
+	public static function slug_paginas(): string {
+		$slug = self::limpiar_slug( (string) get_option( self::OPCION_SLUG, self::SLUG_DEFECTO ) );
+		return '' !== $slug ? $slug : self::SLUG_DEFECTO;
+	}
+
+	public static function limpiar_slug( string $slug ): string {
+		$slug = preg_replace( '/[^A-Za-z0-9_-]+/', '-', trim( $slug ) );
+		return trim( (string) $slug, '-' );
+	}
+
+	/**
+	 * Guarda las dos opciones y pide rehacer las direcciones si cambiaron.
+	 */
+	public static function guardar_paginas( bool $activas, string $slug ): void {
+		$slug = self::limpiar_slug( $slug );
+		if ( '' === $slug ) {
+			$slug = self::SLUG_DEFECTO;
+		}
+		$antes = [ self::paginas_activas(), self::slug_paginas() ];
+		update_option( self::OPCION_PAGINAS, $activas ? '1' : '0' );
+		update_option( self::OPCION_SLUG, $slug );
+		if ( [ $activas, $slug ] !== $antes ) {
+			update_option( self::OPCION_REESCRIBIR, '1' );
+		}
+	}
+
+	/**
+	 * Rehace las reglas de las direcciones una sola vez, después de registrar
+	 * el tipo con los ajustes nuevos (nunca en cada carga: es lento).
+	 */
+	public static function rehacer_direcciones(): void {
+		if ( get_option( self::OPCION_REESCRIBIR ) ) {
+			delete_option( self::OPCION_REESCRIBIR );
+			flush_rewrite_rules( false );
+		}
 	}
 
 	/**
@@ -97,6 +157,13 @@ final class MDU_Tipos {
 	}
 
 	public static function registrar(): void {
+		$paginas = self::paginas_activas();
+		$soporta = [ 'title', 'excerpt', 'thumbnail', 'page-attributes' ];
+		if ( $paginas ) {
+			// El texto de la página de cada ubicación.
+			array_splice( $soporta, 1, 0, [ 'editor' ] );
+		}
+
 		register_post_type(
 			self::UBICACION,
 			[
@@ -112,15 +179,22 @@ final class MDU_Tipos {
 					'search_items'       => 'Buscar ubicaciones',
 					'not_found'          => 'No hay ubicaciones.',
 					'not_found_in_trash' => 'No hay ubicaciones en la papelera.',
+					'view_item'          => 'Ver ubicación',
+					'view_items'         => 'Ver ubicaciones',
 				],
-				'public'              => false,
+				'public'              => $paginas,
+				'publicly_queryable'  => $paginas,
+				'show_in_nav_menus'   => $paginas,
+				'rewrite'             => $paginas ? [ 'slug' => self::slug_paginas(), 'with_front' => false ] : false,
+				'query_var'           => $paginas,
+				'has_archive'         => false,
 				'show_ui'             => true,
 				'show_in_menu'        => true,
 				'show_in_rest'        => false,
-				'exclude_from_search' => true,
+				'exclude_from_search' => ! $paginas,
 				'menu_icon'           => 'dashicons-location-alt',
 				'menu_position'       => 26,
-				'supports'            => [ 'title', 'excerpt', 'thumbnail', 'page-attributes' ],
+				'supports'            => $soporta,
 				'capability_type'     => [ 'mdu_ubicacion', 'mdu_ubicaciones' ],
 				'map_meta_cap'        => true,
 			]
