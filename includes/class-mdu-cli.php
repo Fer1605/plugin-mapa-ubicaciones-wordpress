@@ -670,7 +670,13 @@ final class MDU_CLI {
 		// LocateAndFilter la guarda serializada dos veces: un string con JSON adentro.
 		$lista = maybe_unserialize( $lista );
 		if ( is_string( $lista ) ) {
-			$lista = json_decode( $lista, true );
+			$texto = $lista;
+			$lista = json_decode( $texto, true );
+			// Algunas versiones la guardan con las comillas escapadas (\"): sin
+			// esto no se reconocía ningún campo extra (Dirección, Teléfono…).
+			if ( ! is_array( $lista ) ) {
+				$lista = json_decode( stripslashes( $texto ), true );
+			}
 		}
 		return is_array( $lista ) ? array_values( array_filter( $lista, 'is_array' ) ) : [];
 	}
