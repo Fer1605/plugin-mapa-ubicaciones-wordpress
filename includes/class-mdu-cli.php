@@ -636,17 +636,17 @@ final class MDU_CLI {
 		// Los enlaces viejos de Waze y Maps no se copian: el plugin los arma solo
 		// con la latitud y la longitud.
 		$reglas = [
-			'instagram'   => '/instagram/i',
-			'correo'      => '/correo|e-?mail|mail/i',
-			'telefono'    => '/tel[eé]fono|tel\b|phone|celular|whats/i',
-			'horario'     => '/horario|hours|schedule|atenci[oó]n/i',
-			'web'         => '/\bweb\b|sitio|website|p[aá]gina/i',
-			'direccion'   => '/direcci[oó]n|address|addres|ubicaci[oó]n/i',
+			'instagram'   => '/instagram/iu',
+			'correo'      => '/correo|e-?mail|mail/iu',
+			'telefono'    => '/tel[eé]fono|tel\b|phone|celular|whats/iu',
+			'horario'     => '/horario|hours|schedule|atenci[oó]n/iu',
+			'web'         => '/\bweb\b|sitio|website|p[aá]gina/iu',
+			'direccion'   => '/direcci[oó]n|address|addres|ubicaci[oó]n/iu',
 		];
 
 		$mapa = [];
 		foreach ( $lista as $campo ) {
-			if ( empty( $campo['field_name'] ) || preg_match( '/waze|maps|mapa|google/i', (string) ( $campo['field_description'] ?? '' ) ) ) {
+			if ( empty( $campo['field_name'] ) || preg_match( '/waze|maps|mapa|google/iu', (string) ( $campo['field_description'] ?? '' ) ) ) {
 				continue;
 			}
 			$descripcion = (string) ( $campo['field_description'] ?? '' );
