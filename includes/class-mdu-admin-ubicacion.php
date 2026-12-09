@@ -88,11 +88,11 @@ final class MDU_Admin_Ubicacion {
 		foreach ( MDU_Ajustes::campos_ubicacion() as $clave => $campo ) {
 			$id       = 'mdu_' . $clave;
 			$valor    = (string) get_post_meta( $post->ID, '_mdu_' . $clave, true );
-			$completo = in_array( $campo['tipo'], [ 'textarea', 'html' ], true );
+			$completo = in_array( $campo['tipo'], [ 'textarea', 'html', 'perfiles' ], true );
 			echo '<div class="mdu-campo' . ( $completo ? ' mdu-campo--completo' : '' ) . '">';
 			echo '<label class="mdu-campo__etiqueta" for="' . esc_attr( $id ) . '">' . esc_html( $campo['etiqueta'] ) . '</label>';
 			if ( $completo ) {
-				echo '<textarea class="large-text" rows="3" id="' . esc_attr( $id ) . '" name="' . esc_attr( $id ) . '">' . esc_textarea( $valor ) . '</textarea>';
+				echo '<textarea class="large-text" rows="' . ( 'perfiles' === $campo['tipo'] ? 2 : 3 ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $id ) . '">' . esc_textarea( $valor ) . '</textarea>';
 			} else {
 				echo '<input class="mdu-texto" type="' . esc_attr( $campo['tipo'] ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $id ) . '" value="' . esc_attr( $valor ) . '">';
 			}
@@ -140,6 +140,7 @@ final class MDU_Admin_Ubicacion {
 				'html'     => wp_kses( $crudo, self::html_permitido() ),
 				'email'    => sanitize_email( $crudo ),
 				'url'      => esc_url_raw( trim( $crudo ), [ 'http', 'https' ] ),
+				'perfiles' => MDU_Datos::limpiar_perfiles( $crudo ),
 				default    => sanitize_text_field( $crudo ),
 			};
 

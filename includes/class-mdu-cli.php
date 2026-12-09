@@ -160,8 +160,9 @@ final class MDU_CLI {
 				}
 				$tipo  = MDU_Ajustes::campos_ubicacion()[ $campo ]['tipo'];
 				$valor = match ( $tipo ) {
-					'url'   => esc_url_raw( $valor, [ 'http', 'https' ] ),
-					'email' => sanitize_email( $valor ),
+					'url'      => esc_url_raw( $valor, [ 'http', 'https' ] ),
+					'perfiles' => MDU_Datos::limpiar_perfiles( $valor ),
+					'email'    => sanitize_email( $valor ),
 					default => sanitize_textarea_field( $valor ),
 				};
 				if ( '' !== $valor && '' === (string) get_post_meta( $nuevo_id, '_mdu_' . $campo, true ) ) {

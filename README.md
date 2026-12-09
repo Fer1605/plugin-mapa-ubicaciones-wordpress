@@ -36,7 +36,8 @@ Para publicar una versión nueva: subir el número en `mapa-ubicaciones.php`
 1. **Mapa de ubicaciones → Añadir ubicación.** Nombre, latitud y longitud. El
    mapa pequeño de abajo muestra dónde cae el punto. Lo demás es opcional:
    dirección, teléfono, horario, correo, sitio web, Instagram, texto adicional,
-   imagen destacada, categoría y tipo.
+   imagen destacada, categoría y tipo. Instagram admite varios perfiles, uno
+   por renglón, y «Nombre :: enlace» para que salga ese nombre.
 2. **Mapa de ubicaciones → Mapas → Añadir mapa.** Se eligen los ajustes y se
    guarda.
 3. Se copia el código de la caja **«Cómo insertarlo»** (por ejemplo
@@ -240,7 +241,7 @@ document.addEventListener('mdu:listo', function (e) {
 
 Clases útiles: `.mdu__lateral` (columna de la lista), `.mdu__item`
 (`.is-activo` la abierta), `.mdu-ficha__titulo`, `.mdu-dato--direccion`,
-`--telefono`, `--correo`, `--horario`, `--web`, `--instagram`, `--resumen`, `--texto`,
+`--telefono`, `--correo`, `--horario`, `--web`, `--instagram` (un `<p>` por perfil), `--resumen`, `--texto`,
 `.mdu-ficha--lista` / `.mdu-ficha--popup`, `.mdu-popup` (ventanita),
 `.mdu-pin` y `.marker-cluster` (burbuja de agrupar).
 

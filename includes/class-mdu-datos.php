@@ -204,9 +204,14 @@ final class MDU_Datos {
 				break;
 
 			case 'instagram':
-				$usuario   = self::usuario_instagram( $valor );
-				$contenido = '<a href="' . esc_url( $valor ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $usuario ? '@' . $usuario : 'Instagram' ) . '</a>';
-				break;
+				// Uno o varios perfiles: un renglón (con su ícono) por perfil.
+				$html = '';
+				foreach ( self::perfiles( $valor ) as $perfil ) {
+					$usuario = self::usuario_instagram( $perfil['url'] );
+					$texto   = '' !== $perfil['nombre'] ? $perfil['nombre'] : ( $usuario ? '@' . $usuario : 'Instagram' );
+					$html   .= '<p class="' . esc_attr( $clase ) . '">' . $icono . '<span><a href="' . esc_url( $perfil['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $texto ) . '</a></span></p>';
+				}
+				return $html;
 
 			case 'texto':
 				$contenido = wpautop( wp_kses( $valor, MDU_Admin_Ubicacion::html_permitido() ) );
@@ -217,6 +222,46 @@ final class MDU_Datos {
 		}
 
 		return '<p class="' . esc_attr( $clase ) . '">' . $icono . '<span>' . $contenido . '</span></p>';
+	}
+
+	/**
+	 * Los perfiles de un campo que admite varios: uno por renglón (o separados
+	 * por «||», como los escribía LocateAndFilter), cada uno «enlace» o
+	 * «Nombre :: enlace». Un usuario suelto («@cuenta») se vuelve enlace de Instagram.
+	 *
+	 * @return array<int, array{nombre:string, url:string}>
+	 */
+	public static function perfiles( string $valor ): array {
+		$perfiles = [];
+		foreach ( preg_split( '/\R|\|\|/u', $valor ) as $linea ) {
+			$linea  = trim( $linea );
+			$nombre = '';
+			if ( str_contains( $linea, '::' ) ) {
+				[ $nombre, $linea ] = array_map( 'trim', explode( '::', $linea, 2 ) );
+			}
+			if ( '' === $linea ) {
+				continue;
+			}
+			if ( ! preg_match( '#^https?://#i', $linea ) ) {
+				$linea = 'https://www.instagram.com/' . ltrim( preg_replace( '#^(www\.)?instagram\.com/#i', '', $linea ), '@/' );
+			}
+			$url = esc_url_raw( $linea, [ 'http', 'https' ] );
+			if ( '' !== $url ) {
+				$perfiles[] = [ 'nombre' => sanitize_text_field( $nombre ), 'url' => $url ];
+			}
+		}
+		return $perfiles;
+	}
+
+	/** El campo ya limpio para guardar: un perfil por renglón. */
+	public static function limpiar_perfiles( string $crudo ): string {
+		return implode(
+			"\n",
+			array_map(
+				static fn( array $p ): string => ( '' !== $p['nombre'] ? $p['nombre'] . ' :: ' : '' ) . $p['url'],
+				self::perfiles( $crudo )
+			)
+		);
 	}
 
 	private static function usuario_instagram( string $url ): string {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Mapa de Ubicaciones
  * Description:       Mapa de ubicaciones simple: puntos con latitud y longitud, lista al lado, filtros por categoría, botones de Waze y Google Maps y pin personalizable. Sin llaves de API y sin endpoints públicos.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Fer Santizo
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MDU_VERSION', '1.3.2' );
+define( 'MDU_VERSION', '1.3.3' );
 define( 'MDU_ARCHIVO', __FILE__ );
 define( 'MDU_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MDU_URL', plugin_dir_url( __FILE__ ) );
