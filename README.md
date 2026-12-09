@@ -233,6 +233,12 @@ Cuando el mapa termina de armarse, la caja `.mdu` lanza el evento
 `mdu:listo` (sube por el documento) y guarda el mapa de Leaflet en
 `caja.mduMapa` (además, `caja.mduConfig.zoomSeleccion` y `caja.mduIrA`). Con eso un sitio puede engancharse sin trucos:
 
+- `caja.mduMostrar(id, mover)` abre la ubicación `id` (el ID de la entrada).
+  Con `mover` en `false` no cambia el zoom: solo saca el pin de su burbuja si
+  hace falta y abre la ventanita; con `true` hace lo mismo que la lista.
+- Cada vez que se abre una ubicación (desde la lista, el pin o
+  `mduMostrar`), la caja lanza `mdu:seleccion` con `e.detail.id`.
+
 ```js
 document.addEventListener('mdu:listo', function (e) {
     var mapa = e.detail.mapa; // o e.target.mduMapa

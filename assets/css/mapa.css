@@ -414,7 +414,9 @@
 	background: var(--mdu-pin-circulo);
 }
 
-.mdu-pin__icono {
+.leaflet-container .leaflet-marker-pane .mdu-pin .mdu-pin__icono {
+	/* Con más peso que «.leaflet-container .leaflet-marker-pane img { width: auto }»
+	   de Leaflet; si no, la imagen sale a su tamaño real. */
 	width: 52%;
 	height: auto;
 	aspect-ratio: 1;

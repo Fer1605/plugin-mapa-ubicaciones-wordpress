@@ -80,6 +80,8 @@
 				// Desde la lista no se desplaza la lista (ya se está viendo ese renglón).
 				marcarActiva( u.id, ! estado.desdeLista );
 				estado.desdeLista = false;
+				// Para el código del sitio: qué ubicación se acaba de abrir.
+				caja.dispatchEvent( new CustomEvent( 'mdu:seleccion', { bubbles: true, detail: { id: u.id } } ) );
 			} );
 			if ( cfg.eventoPin === 'hover' ) {
 				m.on( 'mouseover', function () {
@@ -182,6 +184,12 @@
 		caja.mduMapa = mapa;
 		caja.mduConfig = { zoomSeleccion: cfg.zoomSeleccion };
 		caja.mduIrA = irA;
+		// Abre una ubicación desde el código del sitio. Con mover en false no
+		// cambia el zoom: solo saca el pin de su burbuja si hace falta y abre su
+		// ventanita (como la lista de LocateAndFilter). Con true, como la lista.
+		caja.mduMostrar = function ( id, mover ) {
+			mostrar( Number( id ), !! mover );
+		};
 		caja.dispatchEvent( new CustomEvent( 'mdu:listo', { bubbles: true, detail: { mapa: mapa, zoomSeleccion: cfg.zoomSeleccion } } ) );
 
 		/* ---------------------------------------------------------------- */
